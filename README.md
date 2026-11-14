@@ -1,7 +1,5 @@
 # Text World Agent
 
-**HackTronix 2.0 · Track B (Artificial Intelligence) · Final Round · Track 1 — Text World Agent**
-
 An agent that explores a small text-adventure world, keeps a structured,
 persistent **World Model** instead of a growing chat history, and uses a
 local small language model (via [Ollama](https://ollama.com)) as a pure
