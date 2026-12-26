@@ -2,7 +2,9 @@
   <rect x="2" y="2" width="60" height="60" rx="14" fill="#FBF6EC" stroke="#8C6239" stroke-width="4"/>
   <circle cx="32" cy="32" r="20" fill="#FDF0D6" stroke="#8C6239" stroke-width="2.5"/>
   <circle cx="32" cy="32" r="16" stroke="#D98A2B" stroke-width="1.5" stroke-dasharray="3 3"/>
-  <polygon points="32,14 37,32 32,37 27,32" fill="#D98A2B" stroke="#2C221A" stroke-width="1.5" stroke-linejoin="round"/>
-  <polygon points="32,50 37,32 32,27 27,32" fill="#3B7A57" stroke="#2C221A" stroke-width="1.5" stroke-linejoin="round"/>
-  <circle cx="32" cy="32" r="3" fill="#2C221A"/>
+  <g transform="rotate(-45 32 32)">
+    <polygon points="32,14 37,32 32,37 27,32" fill="#D98A2B" stroke="#2C221A" stroke-width="1.5" stroke-linejoin="round"/>
+    <polygon points="32,50 37,32 32,27 27,32" fill="#3B7A57" stroke="#2C221A" stroke-width="1.5" stroke-linejoin="round"/>
+    <circle cx="32" cy="32" r="3" fill="#2C221A"/>
+  </g>
 </svg>
