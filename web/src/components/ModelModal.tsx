@@ -11,6 +11,8 @@ import {
   Key,
   Laptop,
   Sparkles,
+  Copy,
+  Check,
 } from "lucide-react";
 import type { ModelsResponse } from "../types";
 
@@ -56,6 +58,24 @@ export function ModelModal({
   const [bdKind, setBdKind] = useState<"ollama" | "openai">("ollama");
   const [bdModel, setBdModel] = useState("gemma4:e4b");
   const [bdStatus, setBdStatus] = useState<string | null>(null);
+  const [bdError, setBdError] = useState<string | null>(null);
+  const [copiedCmd, setCopiedCmd] = useState(false);
+
+  const originForCmd =
+    typeof window !== "undefined" && window.location.origin.startsWith("http")
+      ? window.location.origin
+      : "https://text-world-agent.onrender.com";
+  const psVerifyCmd = `$env:OLLAMA_ORIGINS="${originForCmd}"; ollama serve`;
+
+  const copyVerifyCmd = async () => {
+    try {
+      await navigator.clipboard.writeText(psVerifyCmd);
+      setCopiedCmd(true);
+      window.setTimeout(() => setCopiedCmd(false), 1800);
+    } catch {
+      // clipboard unavailable
+    }
+  };
 
   const presets = modelsData?.cloud_preset_keys ?? {};
   const isHosted = modelsData?.app_mode === "hosted";
@@ -77,12 +97,20 @@ export function ModelModal({
   };
 
   const testAndConnectBrowserDirect = async () => {
+    setBdError(null);
     setBdStatus("Probing your PC directly from the browser...");
     const clean = bdUrl.trim().replace(/\/+$/, "");
+    const probe = bdKind === "ollama" ? `${clean}/api/tags` : `${clean}/v1/models`;
     try {
-      const probe = bdKind === "ollama" ? `${clean}/api/tags` : `${clean}/v1/models`;
       const res = await fetch(probe);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      if (!res.ok) {
+        if (res.status === 403 && bdKind === "ollama") {
+          throw new Error(
+            `HTTP 403 — Ollama blocked origin ${originForCmd}. Set OLLAMA_ORIGINS=${originForCmd} and restart Ollama.`
+          );
+        }
+        throw new Error(`HTTP ${res.status} (${res.statusText || "Request rejected"}) at ${probe}`);
+      }
       const data = await res.json();
       const firstModel =
         bdKind === "ollama"
@@ -93,8 +121,14 @@ export function ModelModal({
       setBdStatus(`Connected! Found model: ${chosenModel}`);
       onConnectBrowserDirect({ baseUrl: clean, model: chosenModel, kind: bdKind });
       onClose();
-    } catch {
-      setBdStatus("Could not reach local PC. Check CORS / Local Network Access tips below.");
+    } catch (err: unknown) {
+      const detail = err instanceof Error ? err.message : String(err);
+      setBdStatus(null);
+      setBdError(
+        detail.startsWith("HTTP ")
+          ? detail
+          : `${detail} — Ensure your local server is running with CORS allowed for ${originForCmd} and click Allow on Chrome's Local Network Access prompt.`
+      );
     }
   };
 
@@ -325,11 +359,30 @@ export function ModelModal({
                 >
                   Test & Connect
                 </button>
-                {bdStatus && <span className="text-[11px] font-bold text-[#6c5b4c]">{bdStatus}</span>}
+                {bdStatus && <span className="text-[11px] font-bold text-[#3b7a57]">{bdStatus}</span>}
               </div>
-              <ul className="mt-2.5 space-y-1 text-[10px] text-[#6c5b4c]">
+              {bdError && (
+                <div className="mt-2 rounded-lg border border-[#c84b31]/40 bg-[#f9e3dd] px-3 py-2 text-[11px] font-semibold text-[#7c2716] break-words">
+                  {bdError}
+                </div>
+              )}
+              <div className="mt-2.5 flex items-center justify-between gap-2 rounded-lg border border-[#d9c9ac] bg-[#f4ebd9] px-2.5 py-1.5">
+                <code className="font-mono-code overflow-x-auto whitespace-nowrap text-[10px] text-[#33271d]">
+                  {psVerifyCmd}
+                </code>
+                <button
+                  type="button"
+                  onClick={copyVerifyCmd}
+                  className="inline-flex shrink-0 items-center gap-1 rounded-md border border-[#d9c9ac] bg-[#fffcf5] px-2 py-0.5 text-[10px] font-bold text-[#5c3d22] hover:bg-[#fdf0d6]"
+                  title="Copy Windows PowerShell command"
+                >
+                  {copiedCmd ? <Check className="h-3 w-3 text-[#3b7a57]" /> : <Copy className="h-3 w-3" />}
+                  {copiedCmd ? "Copied" : "Copy"}
+                </button>
+              </div>
+              <ul className="mt-2 space-y-1 text-[10px] text-[#6c5b4c]">
                 <li>• <strong>Chrome:</strong> Click <em>Allow</em> on the Local Network Access prompt.</li>
-                <li>• <strong>Ollama:</strong> Set <span className="font-mono-code">OLLAMA_ORIGINS=*</span> (or your site URL) before <span className="font-mono-code">ollama serve</span>.</li>
+                <li>• <strong>Ollama:</strong> Run the PowerShell command above (or set <span className="font-mono-code">OLLAMA_ORIGINS=*</span>) and restart Ollama.</li>
                 <li>• <strong>LM Studio:</strong> Run with <span className="font-mono-code">--cors</span> or toggle <em>Enable CORS</em> in Server Settings.</li>
               </ul>
             </div>
