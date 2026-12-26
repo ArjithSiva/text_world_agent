@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: text-world-agent
+    runtime: python
+    plan: free
+    healthCheckPath: /api/health
+    buildCommand: pip install -r requirements.txt -r requirements-web.txt && cd web && npm ci && npm run build
+    startCommand: uvicorn server:app --host 0.0.0.0 --port $PORT
+    envVars:
+      - key: APP_MODE
+        value: hosted
+      - key: HOSTED_DEMO_API_KEY
+        sync: false
+      - key: HOSTED_DEMO_PROVIDER
+        value: gemini
+      - key: HOSTED_DEMO_MODEL
+        value: gemini-2.5-flash
+      - key: HOSTED_DEMO_RATE_PER_MIN
+        value: "20"
+      - key: HOSTED_DEMO_TURN_CAP
+        value: "20"

@@ -18,17 +18,15 @@ export interface CloudPreset {
 }
 
 export interface ModelsResponse {
+  app_mode?: "local" | "hosted";
+  demo_available?: boolean;
+  demo_provider?: string | null;
+  demo_model?: string | null;
   default_ollama_model: string;
   providers: ProviderInfo[];
   recommended_provider: string;
   recommended_model: string;
-  cloud_configured: boolean;
   cloud_preset_keys: Record<string, CloudPreset>;
-  cloud_active: {
-    provider: string;
-    model: string;
-    base_url: string;
-  };
   any_local_online: boolean;
   personas: string[];
 }

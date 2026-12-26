@@ -24,7 +24,7 @@ import { DungeonMap } from "./components/DungeonMap";
 import { TwinDungeonBoard } from "./components/TwinDungeonBoard";
 import { GameShelf } from "./components/GameShelf";
 import { InspectorPanel } from "./components/InspectorPanel";
-import { ModelModal } from "./components/ModelModal";
+import { ModelModal, type BrowserDirectConfig } from "./components/ModelModal";
 import type {
   GameSnapshot,
   ModelsResponse,
@@ -43,8 +43,23 @@ const PERSONA_OPTIONS = [
   { id: "speedrunner", label: "Sarcastic Speedrunner" },
 ];
 
+function getSessionId(): string {
+  try {
+    let sid = sessionStorage.getItem("twa_session_id");
+    if (!sid) {
+      sid = `s_${Math.random().toString(36).slice(2, 10)}${Date.now().toString(36)}`;
+      sessionStorage.setItem("twa_session_id", sid);
+    }
+    return sid;
+  } catch {
+    return "local-default";
+  }
+}
+
 function providerBadge(provider: string, modelsData: ModelsResponse | null): string {
   if (provider === "mock") return "Local Script";
+  if (provider === "hosted_demo") return "Hosted Demo";
+  if (provider === "browser_direct") return "My PC • Direct";
   if (provider === "cloud") return "Cloud API";
   const found = modelsData?.providers.find((p) => p.id === provider);
   return found ? `${found.label} • Local` : provider;
@@ -113,7 +128,11 @@ export default function App() {
   const [provider, setProvider] = useState("mock");
   const [model, setModel] = useState("Mock Agent");
   const [customBaseUrl, setCustomBaseUrl] = useState<string | undefined>(undefined);
+  const [cloudProvider, setCloudProvider] = useState<string>("openai");
+  const [browserDirect, setBrowserDirect] = useState<BrowserDirectConfig | null>(null);
   const [persona, setPersona] = useState("knight");
+  const sessionId = useMemo(() => getSessionId(), []);
+  const sessionHeaders = useMemo(() => ({ "X-Session-Id": sessionId }), [sessionId]);
 
   const [classicSnap, setClassicSnap] = useState<GameSnapshot | null>(null);
   const [twinSnap, setTwinSnap] = useState<TwinState | null>(null);
@@ -170,7 +189,7 @@ export default function App() {
       try {
         const res = await fetch(`/api/games/${gameId}/new`, {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: { "Content-Type": "application/json", ...sessionHeaders },
           body: JSON.stringify({ provider: prov, model: mod, persona: per, max_steps: gameId === "twin_explorers" ? 30 : 25 }),
         });
         const snap = await res.json();
@@ -214,10 +233,90 @@ export default function App() {
     try {
       const useHint = pendingHint;
       setPendingHint(null);
+
+      // Browser-Direct Local PC mode: fetch prompt context -> call 127.0.0.1 directly -> send chosen action back
+      if (provider === "browser_direct" && browserDirect) {
+        const ctxRes = await fetch(
+          `/api/games/${activeGameId}/prompt-context?persona=${encodeURIComponent(persona)}${
+            useHint ? `&hint=${encodeURIComponent(useHint)}` : ""
+          }`,
+          { headers: sessionHeaders }
+        );
+        const ctx = await ctxRes.json();
+        const endpoint =
+          browserDirect.kind === "ollama"
+            ? `${browserDirect.baseUrl}/api/chat`
+            : `${browserDirect.baseUrl}/v1/chat/completions`;
+        const payload =
+          browserDirect.kind === "ollama"
+            ? {
+                model: browserDirect.model,
+                messages: [
+                  { role: "system", content: ctx.system_prompt },
+                  { role: "user", content: ctx.user_prompt },
+                ],
+                stream: false,
+                options: { temperature: 0.25 },
+              }
+            : {
+                model: browserDirect.model,
+                messages: [
+                  { role: "system", content: ctx.system_prompt },
+                  { role: "user", content: ctx.user_prompt },
+                ],
+                temperature: 0.25,
+              };
+        const llmRes = await fetch(endpoint, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        if (!llmRes.ok) throw new Error(`Local PC returned HTTP ${llmRes.status}`);
+        const llmJson = await llmRes.json();
+        const rawText: string =
+          browserDirect.kind === "ollama"
+            ? llmJson.message?.content || ""
+            : llmJson.choices?.[0]?.message?.content || "";
+        let action = "";
+        let reason = "";
+        let rawFallback = false;
+        try {
+          const m = rawText.match(/\{[\s\S]*\}/);
+          const parsed = JSON.parse(m ? m[0] : rawText);
+          action = String(parsed.action || "");
+          reason = String(parsed.reason || "");
+        } catch {
+          rawFallback = true;
+          reason = "[fallback: could not parse JSON from Browser-Direct model]";
+        }
+        const applyRes = await fetch(`/api/games/${activeGameId}/apply-external-decision`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", ...sessionHeaders },
+          body: JSON.stringify({ action, reason, persona, model: browserDirect.model, hint: useHint, raw_fallback: rawFallback }),
+        });
+        const next = await applyRes.json();
+        if (activeGameId === "classic_dungeon") setClassicSnap(next);
+        else setTwinSnap(next);
+        if (next.won || next.failed) {
+          setPlaying(false);
+          fetchScoreboard();
+        }
+        return;
+      }
+
+      const apiKey = provider === "cloud" ? sessionStorage.getItem("twa_cloud_key") || undefined : undefined;
       const res = await fetch(`/api/games/${activeGameId}/step-ai`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ hint: useHint, persona, provider, model, base_url: customBaseUrl }),
+        headers: { "Content-Type": "application/json", ...sessionHeaders },
+        body: JSON.stringify({
+          hint: useHint,
+          persona,
+          provider,
+          model,
+          base_url: customBaseUrl,
+          api_key: apiKey,
+          cloud_provider: provider === "cloud" ? cloudProvider : undefined,
+        }),
       });
       if (!res.ok) {
         const body = await res.json().catch(() => ({ detail: `HTTP ${res.status}` }));
@@ -245,7 +344,7 @@ export default function App() {
     try {
       const res = await fetch(`/api/games/${activeGameId}/step-human`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...sessionHeaders },
         body: JSON.stringify(payload),
       });
       const next = await res.json();
@@ -300,17 +399,26 @@ export default function App() {
     startNewGame(activeGameId, newProv, newModel, persona);
   };
 
-  const handleSaveCloud = async (cloudProv: string, baseUrl: string, cloudModel: string, apiKey: string) => {
-    await fetch("/api/cloud/configure", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ provider: cloudProv, base_url: baseUrl, model: cloudModel, api_key: apiKey }),
-    });
-    await fetchModels();
+  const handleSaveCloud = (cloudProv: string, baseUrl: string, cloudModel: string, apiKey: string) => {
+    try {
+      sessionStorage.setItem("twa_cloud_key", apiKey);
+    } catch {
+      // ignore storage errors
+    }
+    setCloudProvider(cloudProv);
     setProvider("cloud");
     setModel(cloudModel);
+    setCustomBaseUrl(baseUrl || undefined);
+    setBrowserDirect(null);
+    startNewGame(activeGameId, "cloud", cloudModel, persona);
+  };
+
+  const handleConnectBrowserDirect = (cfg: BrowserDirectConfig) => {
+    setBrowserDirect(cfg);
+    setProvider("browser_direct");
+    setModel(cfg.model);
     setCustomBaseUrl(undefined);
-    await startNewGame(activeGameId, "cloud", cloudModel, persona);
+    startNewGame(activeGameId, "browser_direct", cfg.model, persona);
   };
 
   const isLocalOnline = provider !== "mock" && provider !== "cloud";
@@ -886,6 +994,7 @@ export default function App() {
         onRescan={(url) => fetchModels(url)}
         onSelect={handleSelectModel}
         onSaveCloud={handleSaveCloud}
+        onConnectBrowserDirect={handleConnectBrowserDirect}
       />
     </div>
   );
