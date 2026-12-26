@@ -33,6 +33,14 @@ export interface ModelsResponse {
   personas: string[];
 }
 
+export interface GameMeta {
+  id: string;
+  title: string;
+  mode: string;
+  badge: string;
+  description: string;
+}
+
 export interface RoomExit {
   to: string | null;
   locked: boolean | null;
@@ -71,16 +79,18 @@ export interface HistoryEntry {
   step: number;
   actor: "ai" | "human";
   action: string;
-  reason: string;
-  game_response: string;
-  corrections: string[];
-  fallback: boolean;
-  hint: string | null;
-  world_slice: WorldSliceData;
-  world_model: WorldModelData;
+  reason?: string;
+  game_response?: string;
+  response?: string;
+  corrections?: string[];
+  fallback?: boolean;
+  hint?: string | null;
+  world_slice?: WorldSliceData;
+  world_model?: WorldModelData;
 }
 
 export interface GameSnapshot {
+  game_id?: string;
   session_id: string;
   provider: string;
   model: string;
@@ -94,6 +104,37 @@ export interface GameSnapshot {
   duration_s: number;
   world_model: WorldModelData;
   world_slice: WorldSliceData;
+  corrections?: string[];
+  last_reason: string;
+  last_action: string | null;
+  last_response: string | null;
+  history: HistoryEntry[];
+}
+
+export interface TwinState {
+  game_id: "twin_explorers";
+  session_id: string;
+  provider: string;
+  model: string;
+  persona: string;
+  step: number;
+  max_steps: number;
+  won: boolean;
+  failed: boolean;
+  assisted: boolean;
+  fallbacks: number;
+  duration_s: number;
+  scout_room: string;
+  locksmith_room: string;
+  discovered: string[];
+  plate_west_pressed: boolean;
+  gate_open: boolean;
+  has_key: boolean;
+  vault_unlocked: boolean;
+  turn: "human" | "ai";
+  scout_actions: string[];
+  world_slice: Record<string, unknown>;
+  corrections: string[];
   last_reason: string;
   last_action: string | null;
   last_response: string | null;
@@ -102,8 +143,11 @@ export interface GameSnapshot {
 
 export interface ScoreRun {
   id: string;
+  game_id?: string;
+  game_title?: string;
   model: string;
   provider: string;
+  mode?: string;
   steps: number;
   duration_s: number;
   fallbacks: number;

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { Drawer } from "@base-ui/react/drawer";
+import { useAutoAnimate } from "@formkit/auto-animate/react";
 import {
   Compass,
   Play,
@@ -13,12 +13,16 @@ import {
   Sparkles,
   Trophy,
   History,
-  PanelRight,
+  LayoutGrid,
   AlertTriangle,
   Bot,
   Hand,
+  User,
+  LockOpen,
 } from "lucide-react";
 import { DungeonMap } from "./components/DungeonMap";
+import { TwinDungeonBoard } from "./components/TwinDungeonBoard";
+import { GameShelf } from "./components/GameShelf";
 import { InspectorPanel } from "./components/InspectorPanel";
 import { ModelModal } from "./components/ModelModal";
 import type {
@@ -26,10 +30,11 @@ import type {
   ModelsResponse,
   ReplayStep,
   ScoreRun,
+  TwinState,
   WorldModelData,
 } from "./types";
 
-type ActiveTab = "live" | "replay" | "scoreboard";
+type ActiveTab = "shelf" | "live" | "replay" | "scoreboard";
 
 const PERSONA_OPTIONS = [
   { id: "knight", label: "Dramatic Knight" },
@@ -39,8 +44,8 @@ const PERSONA_OPTIONS = [
 ];
 
 function providerBadge(provider: string, modelsData: ModelsResponse | null): string {
-  if (provider === "mock") return "Mock Agent";
-  if (provider === "cloud") return `Cloud API`;
+  if (provider === "mock") return "Local Script";
+  if (provider === "cloud") return "Cloud API";
   const found = modelsData?.providers.find((p) => p.id === provider);
   return found ? `${found.label} • Local` : provider;
 }
@@ -49,9 +54,7 @@ function buildReplayWorldModel(steps: ReplayStep[], idx: number): WorldModelData
   const wm: WorldModelData = {
     objective: "Find the key, unlock the treasure room, and take the treasure.",
     current_room: "entrance",
-    rooms: {
-      entrance: { exits: { north: { to: null, locked: false } }, objects: [], visited: true },
-    },
+    rooms: { entrance: { exits: { north: { to: null, locked: false } }, objects: [], visited: true } },
     doors: {},
     inventory: [],
     won: false,
@@ -61,12 +64,9 @@ function buildReplayWorldModel(steps: ReplayStep[], idx: number): WorldModelData
   for (let i = 0; i <= idx && i < steps.length; i++) {
     const s = steps[i];
     const ws = s.world_slice_given_to_agent;
-    const room = ws.current_room;
-    wm.current_room = room;
-    wm.rooms[room] = {
-      exits: Object.fromEntries(
-        Object.entries(ws.exits_here || {}).map(([d, info]) => [d, { to: null, locked: info.locked }])
-      ),
+    wm.current_room = ws.current_room;
+    wm.rooms[ws.current_room] = {
+      exits: Object.fromEntries(Object.entries(ws.exits_here || {}).map(([d, info]) => [d, { to: null, locked: info.locked }])),
       objects: ws.objects_here || [],
       visited: true,
     };
@@ -76,9 +76,7 @@ function buildReplayWorldModel(steps: ReplayStep[], idx: number): WorldModelData
       wm.won = true;
     }
     if (s.action_taken === "unlock door") {
-      if (wm.rooms["hallway"]?.exits?.["east"]) {
-        wm.rooms["hallway"].exits["east"].locked = false;
-      }
+      if (wm.rooms["hallway"]?.exits?.["east"]) wm.rooms["hallway"].exits["east"].locked = false;
       wm.doors["hallway|treasure_room"] = { locked: false };
       wm.corrections.push("Door hallway/east: corrected locked=True -> False after unlock action");
     }
@@ -105,7 +103,9 @@ function buildReplayWorldModel(steps: ReplayStep[], idx: number): WorldModelData
 }
 
 export default function App() {
-  const [tab, setTab] = useState<ActiveTab>("live");
+  const [tab, setTab] = useState<ActiveTab>("shelf");
+  const [activeGameId, setActiveGameId] = useState<string>("twin_explorers");
+
   const [modelsData, setModelsData] = useState<ModelsResponse | null>(null);
   const [scanning, setScanning] = useState(false);
   const [modelModalOpen, setModelModalOpen] = useState(false);
@@ -115,7 +115,9 @@ export default function App() {
   const [customBaseUrl, setCustomBaseUrl] = useState<string | undefined>(undefined);
   const [persona, setPersona] = useState("knight");
 
-  const [snapshot, setSnapshot] = useState<GameSnapshot | null>(null);
+  const [classicSnap, setClassicSnap] = useState<GameSnapshot | null>(null);
+  const [twinSnap, setTwinSnap] = useState<TwinState | null>(null);
+
   const [playing, setPlaying] = useState(false);
   const [busy, setBusy] = useState(false);
   const [speed, setSpeed] = useState<1 | 2 | 4>(1);
@@ -124,14 +126,14 @@ export default function App() {
   const [pendingHint, setPendingHint] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  // Replay state
   const [replaySteps, setReplaySteps] = useState<ReplayStep[]>([]);
   const [replayIdx, setReplayIdx] = useState(0);
   const [replayPlaying, setReplayPlaying] = useState(false);
 
-  // Scoreboard
   const [scoreboard, setScoreboard] = useState<ScoreRun[]>([]);
+  const [scoreFilter, setScoreFilter] = useState<string>("all");
 
+  const [twinCorrRef] = useAutoAnimate<HTMLUListElement>();
   const playTimer = useRef<number | null>(null);
 
   const fetchModels = useCallback(async (customUrl?: string) => {
@@ -150,33 +152,35 @@ export default function App() {
     }
   }, []);
 
-  const fetchScoreboard = useCallback(async () => {
+  const fetchScoreboard = useCallback(async (gid = scoreFilter) => {
     try {
-      const res = await fetch("/api/scoreboard");
+      const qs = gid && gid !== "all" ? `?game_id=${encodeURIComponent(gid)}` : "";
+      const res = await fetch(`/api/scoreboard${qs}`);
       const data = await res.json();
       setScoreboard(data.runs || []);
     } catch {
       // ignore
     }
-  }, []);
+  }, [scoreFilter]);
 
   const startNewGame = useCallback(
-    async (prov = provider, mod = model, per = persona) => {
+    async (gameId = activeGameId, prov = provider, mod = model, per = persona) => {
       setPlaying(false);
       setErrorMsg(null);
       try {
-        const res = await fetch("/api/game/new", {
+        const res = await fetch(`/api/games/${gameId}/new`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ provider: prov, model: mod, persona: per, max_steps: 25 }),
+          body: JSON.stringify({ provider: prov, model: mod, persona: per, max_steps: gameId === "twin_explorers" ? 30 : 25 }),
         });
-        const snap: GameSnapshot = await res.json();
-        setSnapshot(snap);
+        const snap = await res.json();
+        if (gameId === "classic_dungeon") setClassicSnap(snap);
+        if (gameId === "twin_explorers") setTwinSnap(snap);
       } catch (err) {
         setErrorMsg(`Failed to start game: ${err}`);
       }
     },
-    [provider, model, persona]
+    [activeGameId, provider, model, persona]
   );
 
   // Initial load
@@ -187,8 +191,9 @@ export default function App() {
       const chosenModel = data?.recommended_model || "Mock Agent";
       setProvider(chosenProv);
       setModel(chosenModel);
-      await startNewGame(chosenProv, chosenModel, "knight");
-      await fetchScoreboard();
+      await startNewGame("classic_dungeon", chosenProv, chosenModel, "knight");
+      await startNewGame("twin_explorers", chosenProv, chosenModel, "knight");
+      await fetchScoreboard("all");
       try {
         const repRes = await fetch("/api/sample-replay");
         const repData = await repRes.json();
@@ -200,54 +205,52 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const doStep = useCallback(async () => {
-    if (busy || !snapshot || snapshot.won || snapshot.failed) return;
+  const currentSnap = activeGameId === "twin_explorers" ? twinSnap : classicSnap;
+
+  const doStepAI = useCallback(async () => {
+    if (busy || !currentSnap || currentSnap.won || currentSnap.failed) return;
     setBusy(true);
     setErrorMsg(null);
     try {
       const useHint = pendingHint;
       setPendingHint(null);
-      const res = await fetch("/api/game/step", {
+      const res = await fetch(`/api/games/${activeGameId}/step-ai`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          hint: useHint,
-          persona,
-          provider,
-          model,
-          base_url: customBaseUrl,
-        }),
+        body: JSON.stringify({ hint: useHint, persona, provider, model, base_url: customBaseUrl }),
       });
       if (!res.ok) {
         const body = await res.json().catch(() => ({ detail: `HTTP ${res.status}` }));
         throw new Error(body.detail || `HTTP ${res.status}`);
       }
-      const next: GameSnapshot = await res.json();
-      setSnapshot(next);
+      const next = await res.json();
+      if (activeGameId === "classic_dungeon") setClassicSnap(next);
+      else setTwinSnap(next);
       if (next.won || next.failed) {
         setPlaying(false);
         fetchScoreboard();
       }
     } catch (err: any) {
       setPlaying(false);
-      setErrorMsg(err?.message || "Step failed");
+      setErrorMsg(err?.message || "AI step failed");
     } finally {
       setBusy(false);
     }
-  }, [busy, snapshot, pendingHint, persona, provider, model, customBaseUrl, fetchScoreboard]);
+  }, [busy, currentSnap, activeGameId, pendingHint, persona, provider, model, customBaseUrl, fetchScoreboard]);
 
-  const doHumanAction = async (action: string) => {
-    if (busy || !snapshot || snapshot.won || snapshot.failed) return;
+  const doHumanMove = async (payload: Record<string, unknown>) => {
+    if (busy || !currentSnap || currentSnap.won || currentSnap.failed) return;
     setBusy(true);
     setErrorMsg(null);
     try {
-      const res = await fetch("/api/game/human-action", {
+      const res = await fetch(`/api/games/${activeGameId}/step-human`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action }),
+        body: JSON.stringify(payload),
       });
-      const next: GameSnapshot = await res.json();
-      setSnapshot(next);
+      const next = await res.json();
+      if (activeGameId === "classic_dungeon") setClassicSnap(next);
+      else setTwinSnap(next);
       if (next.won || next.failed) {
         setPlaying(false);
         fetchScoreboard();
@@ -259,19 +262,15 @@ export default function App() {
     }
   };
 
-  // Auto-play loop
   useEffect(() => {
-    if (!playing || takeover || !snapshot || snapshot.won || snapshot.failed || busy) return;
-    const delayMs = speed === 4 ? 320 : speed === 2 ? 650 : 1200;
-    playTimer.current = window.setTimeout(() => {
-      doStep();
-    }, delayMs);
+    if (tab !== "live" || !playing || takeover || !currentSnap || currentSnap.won || currentSnap.failed || busy) return;
+    const delayMs = speed === 4 ? 320 : speed === 2 ? 650 : 1150;
+    playTimer.current = window.setTimeout(() => doStepAI(), delayMs);
     return () => {
       if (playTimer.current) window.clearTimeout(playTimer.current);
     };
-  }, [playing, takeover, snapshot, busy, speed, doStep]);
+  }, [tab, playing, takeover, currentSnap, busy, speed, doStepAI]);
 
-  // Replay loop
   useEffect(() => {
     if (!replayPlaying || replaySteps.length === 0) return;
     if (replayIdx >= replaySteps.length - 1) {
@@ -287,26 +286,18 @@ export default function App() {
     [replaySteps, replayIdx]
   );
 
-  const activeHistoryActor = snapshot?.history?.length
-    ? snapshot.history[snapshot.history.length - 1].actor
-    : "ai";
-
-  const handleWhisperSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const cleaned = hint.trim();
-    if (!cleaned) return;
-    setPendingHint(cleaned);
-    setHint("");
-    if (!playing && !busy) {
-      // Optionally step right away if paused? Keep queued visibly!
-    }
+  const handleLaunchGame = (gameId: string) => {
+    setActiveGameId(gameId);
+    setPlaying(false);
+    setTakeover(false);
+    setTab("live");
   };
 
   const handleSelectModel = (newProv: string, newModel: string, newBaseUrl?: string) => {
     setProvider(newProv);
     setModel(newModel);
     setCustomBaseUrl(newBaseUrl);
-    startNewGame(newProv, newModel, persona);
+    startNewGame(activeGameId, newProv, newModel, persona);
   };
 
   const handleSaveCloud = async (cloudProv: string, baseUrl: string, cloudModel: string, apiKey: string) => {
@@ -319,18 +310,23 @@ export default function App() {
     setProvider("cloud");
     setModel(cloudModel);
     setCustomBaseUrl(undefined);
-    await startNewGame("cloud", cloudModel, persona);
+    await startNewGame(activeGameId, "cloud", cloudModel, persona);
   };
 
   const isLocalOnline = provider !== "mock" && provider !== "cloud";
+  const activeActor = classicSnap?.history?.length
+    ? classicSnap.history[classicSnap.history.length - 1].actor
+    : "ai";
 
   return (
     <div className="min-h-screen px-4 py-4 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-[1440px]">
-        {/* TOP HEADER */}
+        {/* HEADER */}
         <header className="tabletop-card mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3 sm:px-5">
-          {/* Brand */}
-          <div className="flex items-center gap-2.5">
+          <button
+            onClick={() => setTab("shelf")}
+            className="flex items-center gap-2.5 text-left"
+          >
             <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#8c6239]/40 bg-[#fdf0d6] text-[#8c6239] shadow-sm">
               <Compass className="h-5 w-5" strokeWidth={2.2} />
             </div>
@@ -339,33 +335,27 @@ export default function App() {
                 Text World Agent
               </h1>
               <span className="text-[11px] font-bold text-[#6c5b4c]">
-                Cozy Tabletop Dungeon
+                Tabletop AI Game Shelf
               </span>
             </div>
-          </div>
+          </button>
 
-          {/* Model Switcher Pill */}
+          {/* Shared Model Switcher */}
           <div className="flex flex-wrap items-center gap-2 rounded-full border border-[#d9c9ac] bg-[#f2e8d5]/80 px-2.5 py-1.5">
             <button
               onClick={() => setModelModalOpen(true)}
               className="flex items-center gap-2 rounded-full px-2 py-0.5 text-xs font-extrabold text-[#2c221a] hover:bg-[#e8dac0]"
-              title="Switch LLM provider or model"
             >
               <span
                 className={`h-2.5 w-2.5 rounded-full ${
-                  provider === "mock"
-                    ? "bg-[#3b7a57]"
-                    : isLocalOnline
-                    ? "bg-[#3b7a57] animate-pulse"
-                    : "bg-[#d98a2b]"
-                }`}
+                  provider === "mock" || isLocalOnline ? "bg-[#3b7a57]" : "bg-[#d98a2b]"
+                } ${isLocalOnline ? "animate-pulse" : ""}`}
               />
               <span>{providerBadge(provider, modelsData)}</span>
               <span className="rounded-md bg-[#fffcf5] px-2 py-0.5 font-mono-code text-[11px] text-[#5c3d22] shadow-sm">
                 {model}
               </span>
             </button>
-
             <button
               onClick={() => fetchModels()}
               disabled={scanning}
@@ -374,31 +364,45 @@ export default function App() {
             >
               <RefreshCw className={`h-3.5 w-3.5 ${scanning ? "animate-spin" : ""}`} />
             </button>
-
+            {currentSnap && (currentSnap.fallbacks ?? 0) > 0 && (
+              <span className="rounded-full bg-[#f9e3dd] px-2 py-0.5 text-[10px] font-extrabold text-[#c84b31]">
+                Fallback ×{currentSnap.fallbacks}
+              </span>
+            )}
             <span
               className={`rounded-full px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wide ${
-                snapshot?.assisted
+                activeGameId === "twin_explorers"
+                  ? "bg-[#fdf0d6] text-[#9b5b10] ring-1 ring-[#d98a2b]/50"
+                  : currentSnap?.assisted
                   ? "bg-[#fdf0d6] text-[#9b5b10] ring-1 ring-[#d98a2b]/50"
                   : "bg-[#e3f0e7] text-[#3b7a57] ring-1 ring-[#3b7a57]/30"
               }`}
             >
-              {snapshot?.assisted ? "Assisted" : "Pure Run"}
+              {activeGameId === "twin_explorers" && tab === "live"
+                ? "True Co-Op"
+                : currentSnap?.assisted
+                ? "Assisted"
+                : "Pure Run"}
             </span>
           </div>
 
-          {/* Tabs + Persona */}
+          {/* Nav Tabs + Persona */}
           <div className="flex flex-wrap items-center gap-2.5">
             <div className="flex items-center rounded-full border border-[#d9c9ac] bg-[#f2e8d5] p-1">
               {(
                 [
-                  { id: "live", label: "Live Game", icon: Compass },
+                  { id: "shelf", label: "Game Shelf", icon: LayoutGrid },
+                  { id: "live", label: "Play", icon: Compass },
                   { id: "replay", label: "Replay", icon: History },
                   { id: "scoreboard", label: "Scoreboard", icon: Trophy },
                 ] as const
               ).map(({ id, label, icon: Icon }) => (
                 <button
                   key={id}
-                  onClick={() => setTab(id)}
+                  onClick={() => {
+                    setTab(id);
+                    if (id === "scoreboard") fetchScoreboard();
+                  }}
                   className={`relative flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-extrabold transition ${
                     tab === id ? "text-[#fbf6ec]" : "text-[#5c3d22] hover:text-[#2c221a]"
                   }`}
@@ -431,30 +435,6 @@ export default function App() {
                 ))}
               </select>
             </div>
-
-            {/* Mobile Inspector Drawer trigger */}
-            {snapshot && tab === "live" && (
-              <Drawer.Root>
-                <Drawer.Trigger className="inline-flex items-center gap-1 rounded-full border border-[#d9c9ac] bg-[#fffcf5] px-3 py-1.5 text-xs font-extrabold text-[#2c221a] lg:hidden">
-                  <PanelRight className="h-3.5 w-3.5" />
-                  Inspector
-                </Drawer.Trigger>
-                <Drawer.Portal>
-                  <Drawer.Backdrop className="fixed inset-0 z-40 bg-[#2c221a]/40" />
-                  <Drawer.Viewport className="fixed inset-x-0 bottom-0 z-50 flex justify-center">
-                    <Drawer.Popup className="max-h-[82vh] w-full max-w-lg overflow-y-auto rounded-t-3xl border-t-2 border-[#d9c9ac] bg-[#fbf6ec] p-5 shadow-2xl">
-                      <div className="mx-auto mb-3 h-1.5 w-12 rounded-full bg-[#cbb896]" />
-                      <InspectorPanel
-                        worldModel={snapshot.world_model}
-                        worldSlice={snapshot.world_slice}
-                        step={snapshot.step}
-                        maxSteps={snapshot.max_steps}
-                      />
-                    </Drawer.Popup>
-                  </Drawer.Viewport>
-                </Drawer.Portal>
-              </Drawer.Root>
-            )}
           </div>
         </header>
 
@@ -471,82 +451,78 @@ export default function App() {
                 <AlertTriangle className="h-4 w-4 shrink-0" />
                 {errorMsg}
               </span>
-              <button
-                onClick={() => setErrorMsg(null)}
-                className="rounded-md bg-[#fffcf5]/70 px-2 py-0.5 text-[11px]"
-              >
+              <button onClick={() => setErrorMsg(null)} className="rounded-md bg-[#fffcf5]/70 px-2 py-0.5 text-[11px]">
                 Dismiss
               </button>
             </motion.div>
           )}
         </AnimatePresence>
 
-        {/* MAIN CONTENT */}
+        {/* MAIN VIEW SWITCHER */}
         <AnimatePresence mode="wait">
-          {tab === "live" && snapshot && (
+          {tab === "shelf" && (
             <motion.main
-              key="live"
+              key="shelf"
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -8 }}
-              transition={{ duration: 0.22 }}
+              transition={{ duration: 0.2 }}
+            >
+              <GameShelf activeGameId={activeGameId} onSelectGame={handleLaunchGame} />
+            </motion.main>
+          )}
+
+          {tab === "live" && activeGameId === "classic_dungeon" && classicSnap && (
+            <motion.main
+              key="live-classic"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.2 }}
               className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_350px]"
             >
-              {/* Left Stage */}
               <div className="flex flex-col gap-4">
                 <DungeonMap
-                  worldModel={snapshot.world_model}
-                  thought={snapshot.last_reason}
-                  actor={activeHistoryActor}
-                  won={snapshot.won}
-                  lastAction={snapshot.last_action}
+                  worldModel={classicSnap.world_model}
+                  thought={classicSnap.last_reason}
+                  actor={activeActor}
+                  won={classicSnap.won}
+                  lastAction={classicSnap.last_action}
                 />
-
-                {/* Tabletop Control Bar */}
                 <div className="tabletop-card flex flex-col gap-3 rounded-2xl p-4">
                   <div className="flex flex-wrap items-center justify-between gap-3">
-                    {/* Playback */}
                     <div className="flex items-center gap-2">
                       <button
                         onClick={() => {
                           setTakeover(false);
                           setPlaying((p) => !p);
                         }}
-                        disabled={snapshot.won || snapshot.failed}
+                        disabled={classicSnap.won || classicSnap.failed}
                         className="tactile-btn inline-flex items-center gap-1.5 rounded-xl bg-[#3b7a57] px-4 py-2 text-xs font-extrabold text-[#fbf6ec] shadow-[0_2px_0_#244c36] hover:bg-[#316849] disabled:opacity-50"
                       >
                         {playing ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
                         {playing ? "Pause" : "Play"}
                       </button>
-
                       <button
-                        onClick={() => doStep()}
-                        disabled={busy || snapshot.won || snapshot.failed}
-                        className="tactile-btn inline-flex items-center gap-1.5 rounded-xl border border-[#d9c9ac] bg-[#f2e8d5] px-3 py-2 text-xs font-extrabold text-[#2c221a] hover:bg-[#e8dac0] disabled:opacity-50"
+                        onClick={doStepAI}
+                        disabled={busy || classicSnap.won || classicSnap.failed}
+                        className="tactile-btn inline-flex items-center gap-1.5 rounded-xl border border-[#d9c9ac] bg-[#f2e8d5] px-3 py-2 text-xs font-extrabold text-[#2c221a] disabled:opacity-50"
                       >
-                        <StepForward className="h-4 w-4" />
-                        Step
+                        <StepForward className="h-4 w-4" /> Step
                       </button>
-
                       <button
-                        onClick={() => startNewGame()}
-                        className="tactile-btn inline-flex items-center gap-1.5 rounded-xl border border-[#d9c9ac] bg-[#fffcf5] px-3 py-2 text-xs font-extrabold text-[#5c3d22] hover:bg-[#f2e8d5]"
-                        title="Reset run"
+                        onClick={() => startNewGame("classic_dungeon")}
+                        className="tactile-btn inline-flex items-center gap-1.5 rounded-xl border border-[#d9c9ac] bg-[#fffcf5] px-3 py-2 text-xs font-extrabold text-[#5c3d22]"
                       >
-                        <RotateCcw className="h-4 w-4" />
-                        Reset
+                        <RotateCcw className="h-4 w-4" /> Reset
                       </button>
-
-                      {/* Speed */}
                       <div className="ml-1 flex items-center rounded-lg border border-[#d9c9ac] bg-[#fbf6ec] p-0.5">
                         {([1, 2, 4] as const).map((s) => (
                           <button
                             key={s}
                             onClick={() => setSpeed(s)}
                             className={`rounded-md px-2 py-1 text-[11px] font-extrabold ${
-                              speed === s
-                                ? "bg-[#8c6239] text-[#fbf6ec]"
-                                : "text-[#6c5b4c] hover:text-[#2c221a]"
+                              speed === s ? "bg-[#8c6239] text-[#fbf6ec]" : "text-[#6c5b4c]"
                             }`}
                           >
                             {s}x
@@ -554,35 +530,29 @@ export default function App() {
                         ))}
                       </div>
                     </div>
-
-                    {/* Tag-Team Takeover Toggle */}
                     <button
                       onClick={() => {
                         setPlaying(false);
                         setTakeover((t) => !t);
                       }}
                       className={`tactile-btn inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-extrabold ${
-                        takeover
-                          ? "border-[#3b7a57] bg-[#e3f0e7] text-[#235238]"
-                          : "border-[#d9c9ac] bg-[#fbf6ec] text-[#5c3d22] hover:bg-[#f2e8d5]"
+                        takeover ? "border-[#3b7a57] bg-[#e3f0e7] text-[#235238]" : "border-[#d9c9ac] bg-[#fbf6ec] text-[#5c3d22]"
                       }`}
                     >
                       {takeover ? <Hand className="h-3.5 w-3.5" /> : <Bot className="h-3.5 w-3.5" />}
-                      Tag-Team Takeover: {takeover ? "ON" : "OFF"}
+                      Tag-Team: {takeover ? "ON" : "OFF"}
                     </button>
                   </div>
-
-                  {/* Quick action pills + Whisper Hint */}
                   <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#e8dac0] pt-3">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      {snapshot.world_slice.allowed_actions.map((act) => (
+                      {classicSnap.world_slice.allowed_actions.map((act) => (
                         <button
                           key={act}
-                          disabled={busy || snapshot.won || snapshot.failed}
+                          disabled={busy || classicSnap.won || classicSnap.failed}
                           onClick={() => {
                             setTakeover(true);
                             setPlaying(false);
-                            doHumanAction(act);
+                            doHumanMove({ action: act });
                           }}
                           className="tactile-btn rounded-lg border border-[#d9c9ac] bg-[#fffcf5] px-2.5 py-1 font-mono-code text-[11px] font-semibold text-[#3c2f23] hover:border-[#8c6239] hover:bg-[#fdf0d6] disabled:opacity-40"
                         >
@@ -590,48 +560,171 @@ export default function App() {
                         </button>
                       ))}
                     </div>
-
-                    <form onSubmit={handleWhisperSubmit} className="flex min-w-[230px] flex-1 max-w-sm items-center gap-1.5">
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        if (!hint.trim()) return;
+                        setPendingHint(hint.trim());
+                        setHint("");
+                      }}
+                      className="flex min-w-[220px] flex-1 max-w-sm items-center gap-1.5"
+                    >
                       <input
                         value={hint}
                         onChange={(e) => setHint(e.target.value)}
                         placeholder="Whisper a hint (Co-op)..."
-                        className="w-full rounded-xl border border-[#d9c9ac] bg-[#fffcf5] px-3 py-1.5 text-xs text-[#2c221a] placeholder:text-[#9c8c7b] focus:border-[#8c6239] focus:outline-none"
+                        className="w-full rounded-xl border border-[#d9c9ac] bg-[#fffcf5] px-3 py-1.5 text-xs focus:border-[#8c6239] focus:outline-none"
                       />
-                      <button
-                        type="submit"
-                        className="rounded-xl bg-[#d98a2b] p-2 text-[#fbf6ec] hover:bg-[#be7721]"
-                        title="Queue hint for next AI turn"
-                      >
+                      <button type="submit" className="rounded-xl bg-[#d98a2b] p-2 text-[#fbf6ec]">
                         <Send className="h-3.5 w-3.5" />
                       </button>
                     </form>
                   </div>
-
                   {pendingHint && (
                     <div className="flex items-center gap-2 rounded-lg bg-[#fdf0d6] px-3 py-1.5 text-xs font-bold text-[#6e4826]">
-                      <Sparkles className="h-3.5 w-3.5 text-[#d98a2b]" />
-                      Hint queued for next AI turn: "{pendingHint}" (marks run as Assisted)
+                      <Sparkles className="h-3.5 w-3.5 text-[#d98a2b]" /> Hint queued: "{pendingHint}"
                     </div>
                   )}
+                </div>
+              </div>
+              <aside>
+                <InspectorPanel
+                  worldModel={classicSnap.world_model}
+                  worldSlice={classicSnap.world_slice}
+                  step={classicSnap.step}
+                  maxSteps={classicSnap.max_steps}
+                />
+              </aside>
+            </motion.main>
+          )}
 
-                  {snapshot.last_response && (
-                    <p className="rounded-xl bg-[#f2e8d5]/65 px-3 py-2 text-xs font-semibold text-[#5c3d22]">
-                      <span className="font-extrabold text-[#8c6239]">Game: </span>
-                      {snapshot.last_response}
+          {tab === "live" && activeGameId === "twin_explorers" && twinSnap && (
+            <motion.main
+              key="live-twin"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.2 }}
+              className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_350px]"
+            >
+              <div className="flex flex-col gap-4">
+                <TwinDungeonBoard state={twinSnap} />
+
+                {/* Co-Op Controls */}
+                <div className="tabletop-card flex flex-col gap-3 rounded-2xl p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-[#e3f0e7] px-3 py-1 text-xs font-extrabold text-[#235238]">
+                        <User className="h-3.5 w-3.5" /> Your Scout Actions
+                      </span>
+                      {twinSnap.scout_actions.map((act) => (
+                        <button
+                          key={act}
+                          disabled={busy || twinSnap.won || twinSnap.failed}
+                          onClick={() => doHumanMove({ action: act })}
+                          className={`tactile-btn rounded-lg border px-2.5 py-1.5 font-mono-code text-[11px] font-bold transition disabled:opacity-40 ${
+                            act === "toggle plate"
+                              ? "border-[#3b7a57] bg-[#3b7a57] text-[#fbf6ec]"
+                              : "border-[#d9c9ac] bg-[#fffcf5] text-[#2c221a] hover:bg-[#fdf0d6]"
+                          }`}
+                        >
+                          {act.replace("scout_go ", "move ")}
+                        </button>
+                      ))}
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <button
+                        onClick={doStepAI}
+                        disabled={busy || twinSnap.won || twinSnap.failed}
+                        className="tactile-btn inline-flex items-center gap-1.5 rounded-xl bg-[#d98a2b] px-4 py-2 text-xs font-extrabold text-[#2c221a] shadow-[0_2px_0_#9b5b10] hover:bg-[#c97c1e] disabled:opacity-50"
+                      >
+                        <Bot className="h-4 w-4" /> Step AI Locksmith
+                      </button>
+                      <button
+                        onClick={() => setPlaying((p) => !p)}
+                        disabled={twinSnap.won || twinSnap.failed}
+                        className="tactile-btn inline-flex items-center gap-1.5 rounded-xl border border-[#d9c9ac] bg-[#f2e8d5] px-3 py-2 text-xs font-extrabold text-[#2c221a] disabled:opacity-50"
+                      >
+                        {playing ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
+                        {playing ? "Pause AI" : "Auto AI"}
+                      </button>
+                      <button
+                        onClick={() => startNewGame("twin_explorers")}
+                        className="tactile-btn inline-flex items-center gap-1.5 rounded-xl border border-[#d9c9ac] bg-[#fffcf5] px-3 py-2 text-xs font-extrabold text-[#5c3d22]"
+                      >
+                        <RotateCcw className="h-4 w-4" />
+                      </button>
+                    </div>
+                  </div>
+
+                  {twinSnap.last_response && (
+                    <p className="rounded-xl bg-[#f2e8d5]/70 px-3 py-2 text-xs font-semibold text-[#5c3d22]">
+                      <span className="font-extrabold text-[#8c6239]">Log: </span>
+                      {twinSnap.last_response}
                     </p>
                   )}
                 </div>
               </div>
 
-              {/* Right Inspector */}
-              <aside className="hidden lg:block">
-                <InspectorPanel
-                  worldModel={snapshot.world_model}
-                  worldSlice={snapshot.world_slice}
-                  step={snapshot.step}
-                  maxSteps={snapshot.max_steps}
-                />
+              {/* Twin Explorers Inspector */}
+              <aside className="flex flex-col gap-4">
+                <section className="tabletop-card rounded-2xl p-4">
+                  <div className="mb-2.5 flex items-center justify-between">
+                    <h3 className="font-display text-lg font-bold text-[#2c221a]">Co-Op Roles</h3>
+                    <span className="rounded-full bg-[#f2e8d5] px-2.5 py-0.5 font-mono-code text-xs font-semibold text-[#5c3d22]">
+                      Turn {twinSnap.step} / {twinSnap.max_steps}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2 text-xs font-bold">
+                    <div className="rounded-xl border border-[#3b7a57]/40 bg-[#e3f0e7] p-2.5 text-[#235238]">
+                      <div>Scout (You)</div>
+                      <div className="mt-0.5 font-mono-code text-[10px]">{twinSnap.scout_room}</div>
+                    </div>
+                    <div className="rounded-xl border border-[#d98a2b]/50 bg-[#fdf0d6] p-2.5 text-[#6e4826]">
+                      <div>Locksmith (AI)</div>
+                      <div className="mt-0.5 font-mono-code text-[10px]">{twinSnap.locksmith_room}</div>
+                    </div>
+                  </div>
+                </section>
+
+                <section className="tabletop-card rounded-2xl p-4">
+                  <div className="mb-2 flex items-center justify-between">
+                    <h3 className="font-display text-lg font-bold text-[#2c221a]">World Slice</h3>
+                    <span className="rounded-full bg-[#e3f0e7] px-2 py-0.5 text-[10px] font-extrabold text-[#3b7a57]">
+                      Compact
+                    </span>
+                  </div>
+                  <pre className="font-mono-code max-h-56 overflow-auto whitespace-pre-wrap break-words rounded-xl border border-[#d9c9ac] bg-[#f4ebd9] p-3 text-[11px] leading-relaxed text-[#33271d]">
+                    {JSON.stringify(twinSnap.world_slice, null, 2)}
+                  </pre>
+                </section>
+
+                <section className="tabletop-card rounded-2xl p-4">
+                  <div className="mb-2 flex items-center justify-between">
+                    <h3 className="font-display text-lg font-bold text-[#2c221a]">Belief Corrections</h3>
+                    <span className="font-mono-code text-xs font-bold text-[#8c6239]">
+                      {twinSnap.corrections.length}
+                    </span>
+                  </div>
+                  {twinSnap.corrections.length === 0 ? (
+                    <p className="rounded-xl border border-dashed border-[#d9c9ac] bg-[#fbf6ec] px-3 py-2 text-xs text-[#7d6a56]">
+                      Move Scout west & press the plate to trigger a live gate belief update!
+                    </p>
+                  ) : (
+                    <ul ref={twinCorrRef} className="flex flex-col gap-2">
+                      {twinSnap.corrections.map((c, i) => (
+                        <li
+                          key={`${i}-${c}`}
+                          className="flex items-start gap-2 rounded-xl border border-[#d98a2b]/50 bg-[#fdf0d6] px-3 py-2 text-xs font-semibold text-[#5c3d22]"
+                        >
+                          <LockOpen className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#3b7a57]" />
+                          <span>{c}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </section>
               </aside>
             </motion.main>
           )}
@@ -642,7 +735,7 @@ export default function App() {
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -8 }}
-              transition={{ duration: 0.22 }}
+              transition={{ duration: 0.2 }}
               className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_350px]"
             >
               <div className="flex flex-col gap-4">
@@ -676,14 +769,13 @@ export default function App() {
                     </button>
                   </div>
                   <div className="flex items-center gap-2 text-xs font-extrabold text-[#5c3d22]">
-                    <span>Sample Log (`sample_logs/transcript.jsonl`)</span>
+                    <span>Classic Replay (sample_logs/transcript.jsonl)</span>
                     <span className="rounded-full bg-[#fdf0d6] px-2.5 py-0.5 font-mono-code">
                       Step {replayIdx + 1} / {replaySteps.length}
                     </span>
                   </div>
                 </div>
               </div>
-
               <aside>
                 <InspectorPanel
                   worldModel={replayWorldModel}
@@ -701,64 +793,74 @@ export default function App() {
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -8 }}
-              transition={{ duration: 0.22 }}
+              transition={{ duration: 0.2 }}
               className="tabletop-card rounded-2xl p-6"
             >
-              <div className="mb-4 flex items-center justify-between">
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <h2 className="font-display text-2xl font-bold text-[#2c221a]">
                     Explorer Scoreboard
                   </h2>
                   <p className="text-sm text-[#6c5b4c]">
-                    Compare completed runs against the 7-step Mock Agent baseline.
+                    Keyed by (game, model, provider, mode) so Classic, Co-Op, and Assisted runs stay cleanly separated.
                   </p>
                 </div>
-                <button
-                  onClick={fetchScoreboard}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#d9c9ac] bg-[#f2e8d5] px-3 py-1.5 text-xs font-extrabold text-[#2c221a]"
-                >
-                  <RefreshCw className="h-3.5 w-3.5" /> Refresh
-                </button>
+                <div className="flex items-center gap-2">
+                  {(
+                    [
+                      { id: "all", label: "All Games" },
+                      { id: "classic_dungeon", label: "Classic Dungeon" },
+                      { id: "twin_explorers", label: "Twin Explorers" },
+                    ] as const
+                  ).map((f) => (
+                    <button
+                      key={f.id}
+                      onClick={() => {
+                        setScoreFilter(f.id);
+                        fetchScoreboard(f.id);
+                      }}
+                      className={`rounded-full px-3 py-1 text-xs font-extrabold ${
+                        scoreFilter === f.id
+                          ? "bg-[#3b7a57] text-[#fbf6ec]"
+                          : "border border-[#d9c9ac] bg-[#f2e8d5] text-[#5c3d22]"
+                      }`}
+                    >
+                      {f.label}
+                    </button>
+                  ))}
+                </div>
               </div>
 
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-sm">
                   <thead>
                     <tr className="border-b border-[#d9c9ac] text-xs font-extrabold uppercase tracking-wider text-[#6c5b4c]">
+                      <th className="py-2.5 pr-4">Game</th>
                       <th className="py-2.5 pr-4">Model</th>
                       <th className="py-2.5 pr-4">Provider</th>
-                      <th className="py-2.5 pr-4">Steps</th>
-                      <th className="py-2.5 pr-4">Duration</th>
-                      <th className="py-2.5 pr-4">Fallbacks</th>
                       <th className="py-2.5 pr-4">Mode</th>
+                      <th className="py-2.5 pr-4">Steps</th>
+                      <th className="py-2.5 pr-4">Fallbacks</th>
                       <th className="py-2.5">Result</th>
                     </tr>
                   </thead>
                   <tbody>
                     {scoreboard.map((r) => (
-                      <tr key={r.id} className="border-b border-[#e8dac0]/70 text-xs font-bold text-[#2c221a]">
+                      <tr key={`${r.game_id}-${r.model}-${r.provider}-${r.mode}`} className="border-b border-[#e8dac0]/70 text-xs font-bold text-[#2c221a]">
+                        <td className="py-3 pr-4">{r.game_title || r.game_id}</td>
                         <td className="py-3 pr-4 font-mono-code">{r.model}</td>
                         <td className="py-3 pr-4">{r.provider}</td>
-                        <td className="py-3 pr-4 font-mono-code">{r.steps}</td>
-                        <td className="py-3 pr-4 font-mono-code">{r.duration_s}s</td>
-                        <td className="py-3 pr-4 font-mono-code">{r.fallbacks}</td>
                         <td className="py-3 pr-4">
-                          <span
-                            className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold ${
-                              r.assisted
-                                ? "bg-[#fdf0d6] text-[#9b5b10]"
-                                : "bg-[#e3f0e7] text-[#3b7a57]"
-                            }`}
-                          >
-                            {r.assisted ? "Assisted" : "Pure Run"}
+                          <span className="rounded-full bg-[#fdf0d6] px-2 py-0.5 text-[10px] font-extrabold uppercase text-[#6e4826]">
+                            {r.mode || (r.assisted ? "assisted" : "pure")}
                           </span>
                         </td>
+                        <td className="py-3 pr-4 font-mono-code">{r.steps}</td>
+                        <td className="py-3 pr-4 font-mono-code">{r.fallbacks}</td>
                         <td className="py-3">
                           <span
                             className={`rounded-full px-2.5 py-0.5 text-[10px] font-extrabold ${
-                              r.won
-                                ? "bg-[#3b7a57] text-[#fbf6ec]"
-                                : "bg-[#f9e3dd] text-[#c84b31]"
+                              r.won ? "bg-[#3b7a57] text-[#fbf6ec]" : "bg-[#f9e3dd] text-[#c84b31]"
                             }`}
                           >
                             {r.won ? "Won" : "Incomplete"}
