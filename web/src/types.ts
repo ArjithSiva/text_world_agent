@@ -1,0 +1,122 @@
+export interface ProviderInfo {
+  id: string;
+  label: string;
+  kind: "ollama" | "openai";
+  base_url: string;
+  probe_url: string;
+  port: number | null;
+  online: boolean;
+  models: string[];
+  latency_ms: number | null;
+  error?: string;
+}
+
+export interface CloudPreset {
+  label: string;
+  base_url: string;
+  default_model: string;
+}
+
+export interface ModelsResponse {
+  default_ollama_model: string;
+  providers: ProviderInfo[];
+  recommended_provider: string;
+  recommended_model: string;
+  cloud_configured: boolean;
+  cloud_preset_keys: Record<string, CloudPreset>;
+  cloud_active: {
+    provider: string;
+    model: string;
+    base_url: string;
+  };
+  any_local_online: boolean;
+  personas: string[];
+}
+
+export interface RoomExit {
+  to: string | null;
+  locked: boolean | null;
+}
+
+export interface WorldRoom {
+  exits: Record<string, RoomExit>;
+  objects: string[];
+  visited: boolean;
+}
+
+export interface WorldModelData {
+  objective: string;
+  current_room: string;
+  rooms: Record<string, WorldRoom>;
+  doors: Record<string, { locked: boolean }>;
+  inventory: string[];
+  won: boolean;
+  turns: number;
+  corrections: string[];
+}
+
+export interface WorldSliceData {
+  objective: string;
+  current_room: string;
+  objects_here: string[];
+  exits_here: Record<string, { locked: boolean; leads_to_known_room: boolean; visited?: boolean }>;
+  unexplored_exits: string[];
+  inventory: string[];
+  rooms_discovered_so_far: number;
+  allowed_actions: string[];
+  won: boolean;
+}
+
+export interface HistoryEntry {
+  step: number;
+  actor: "ai" | "human";
+  action: string;
+  reason: string;
+  game_response: string;
+  corrections: string[];
+  fallback: boolean;
+  hint: string | null;
+  world_slice: WorldSliceData;
+  world_model: WorldModelData;
+}
+
+export interface GameSnapshot {
+  session_id: string;
+  provider: string;
+  model: string;
+  persona: string;
+  step: number;
+  max_steps: number;
+  won: boolean;
+  failed: boolean;
+  assisted: boolean;
+  fallbacks: number;
+  duration_s: number;
+  world_model: WorldModelData;
+  world_slice: WorldSliceData;
+  last_reason: string;
+  last_action: string | null;
+  last_response: string | null;
+  history: HistoryEntry[];
+}
+
+export interface ScoreRun {
+  id: string;
+  model: string;
+  provider: string;
+  steps: number;
+  duration_s: number;
+  fallbacks: number;
+  assisted: boolean;
+  won: boolean;
+  timestamp: string;
+}
+
+export interface ReplayStep {
+  step: number;
+  world_slice_given_to_agent: WorldSliceData;
+  model_reason: string;
+  action_taken: string;
+  game_response: string;
+  corrections: string[];
+}

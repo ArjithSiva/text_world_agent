@@ -1,0 +1,93 @@
+@import "tailwindcss";
+
+:root {
+  --bg-cream: #fbf6ec;
+  --bg-parchment: #f2e8d5;
+  --bg-parchment-deep: #e8dac0;
+  --border-warm: #d9c9ac;
+  --wood-frame: #8c6239;
+  --wood-dark: #5c3d22;
+  --ink: #2c221a;
+  --ink-muted: #6c5b4c;
+  --forest: #3b7a57;
+  --forest-soft: #e3f0e7;
+  --gold: #d98a2b;
+  --gold-soft: #fdf0d6;
+  --terracotta: #c84b31;
+  --terracotta-soft: #f9e3dd;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg-cream);
+  background-image:
+    radial-gradient(circle at 18% 12%, rgba(217, 138, 43, 0.08), transparent 40%),
+    radial-gradient(circle at 85% 88%, rgba(59, 122, 87, 0.07), transparent 42%);
+  color: var(--ink);
+  font-family: "Nunito", system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.font-display {
+  font-family: "Fraunces", Georgia, serif;
+}
+
+.font-mono-code {
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+.tabletop-card {
+  background: rgba(255, 252, 245, 0.92);
+  border: 1.5px solid var(--border-warm);
+  box-shadow:
+    0 2px 0 rgba(140, 98, 57, 0.14),
+    0 10px 24px -12px rgba(44, 34, 26, 0.14);
+}
+
+.map-board {
+  background-color: #f3e9d4;
+  background-image:
+    linear-gradient(to right, rgba(140, 98, 57, 0.08) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(140, 98, 57, 0.08) 1px, transparent 1px);
+  background-size: 40px 40px;
+  border: 6px solid var(--wood-frame);
+  box-shadow:
+    inset 0 0 42px rgba(140, 98, 57, 0.18),
+    0 4px 0 var(--wood-dark),
+    0 14px 32px -12px rgba(44, 34, 26, 0.28);
+}
+
+.stone-room {
+  background: linear-gradient(180deg, #efe4ce 0%, #e1d2b5 100%);
+  border: 3px solid #755b43;
+  box-shadow:
+    inset 0 0 0 3px rgba(255, 250, 240, 0.45),
+    0 6px 14px rgba(44, 34, 26, 0.16);
+}
+
+.storage-room-tile {
+  background: linear-gradient(180deg, #dfb884 0%, #cfa16a 100%);
+  border: 3px solid #6e4826;
+  box-shadow:
+    inset 0 0 0 3px rgba(255, 238, 209, 0.35),
+    0 6px 14px rgba(44, 34, 26, 0.18);
+}
+
+.fog-room {
+  background:
+    radial-gradient(circle at 35% 35%, rgba(251, 246, 236, 0.96), rgba(226, 214, 193, 0.94));
+  border: 3px dashed #a8957c;
+  box-shadow: inset 0 0 24px rgba(140, 98, 57, 0.12);
+}
+
+.tactile-btn {
+  transition: transform 120ms ease, box-shadow 120ms ease, background-color 120ms ease;
+}
+
+.tactile-btn:active:not(:disabled) {
+  transform: translateY(1.5px);
+}
