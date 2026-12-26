@@ -65,7 +65,7 @@ export function ModelModal({
     typeof window !== "undefined" && window.location.origin.startsWith("http")
       ? window.location.origin
       : "https://text-world-agent.onrender.com";
-  const psVerifyCmd = `$env:OLLAMA_ORIGINS="${originForCmd}"; ollama serve`;
+  const psVerifyCmd = `Stop-Process -Name "ollama","ollama app" -Force -ErrorAction SilentlyContinue; $env:OLLAMA_ORIGINS="${originForCmd}"; ollama serve`;
 
   const copyVerifyCmd = async () => {
     try {
@@ -380,11 +380,17 @@ export function ModelModal({
                   {copiedCmd ? "Copied" : "Copy"}
                 </button>
               </div>
-              <ul className="mt-2 space-y-1 text-[10px] text-[#6c5b4c]">
-                <li>• <strong>Chrome:</strong> Click <em>Allow</em> on the Local Network Access prompt.</li>
-                <li>• <strong>Ollama:</strong> Run the PowerShell command above (or set <span className="font-mono-code">OLLAMA_ORIGINS=*</span>) and restart Ollama.</li>
-                <li>• <strong>LM Studio:</strong> Run with <span className="font-mono-code">--cors</span> or toggle <em>Enable CORS</em> in Server Settings.</li>
-              </ul>
+              <div className="mt-2.5 rounded-lg border border-[#d9c9ac]/80 bg-[#fffcf5]/80 px-2.5 py-2">
+                <div className="mb-1 text-[10px] font-extrabold uppercase tracking-wide text-[#5c3d22]">
+                  Common Ollama Fixes
+                </div>
+                <ul className="space-y-1 text-[10px] leading-relaxed text-[#6c5b4c]">
+                  <li>• <strong>Getting HTTP 403?</strong> Fully quit the Ollama tray icon (both <span className="font-mono-code">ollama</span> and <span className="font-mono-code">ollama app</span>) before restarting so it reads <span className="font-mono-code">OLLAMA_ORIGINS</span>.</li>
+                  <li>• <strong>Getting Failed to fetch?</strong> Keep the <span className="font-mono-code">ollama serve</span> terminal open while playing — or save <span className="font-mono-code">OLLAMA_ORIGINS</span> as a Windows User environment variable and relaunch Ollama from the Start menu.</li>
+                  <li>• <strong>Taking a few seconds to start?</strong> Wait ~5–10s for GPU discovery (<span className="font-mono-code">Listening on 127.0.0.1:11434</span>); <span className="font-mono-code">ollama.com</span> timeout warnings in the log are harmless for local models.</li>
+                  <li>• <strong>Chrome / LM Studio:</strong> Click <em>Allow</em> on Chrome's Local Network Access prompt, or launch LM Studio with <span className="font-mono-code">--cors</span>.</li>
+                </ul>
+              </div>
             </div>
 
             {/* Cloud API Fallback (Browser sessionStorage ONLY) */}

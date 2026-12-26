@@ -24,6 +24,13 @@ Set `HOSTED_DEMO_API_KEY` in the Render dashboard (`sync: false`). Visitors get 
 
 ## 3. Connecting Your Local PC from a Hosted Site
 In the Model Modal, pick **Connect My Local PC (Browser-Direct)**. Your browser calls `http://127.0.0.1:<port>` directly and sends only the chosen action back to the server:
+- **Windows PowerShell (Ollama):**
+  ```powershell
+  Stop-Process -Name "ollama","ollama app" -Force -ErrorAction SilentlyContinue; $env:OLLAMA_ORIGINS="https://text-world-agent.onrender.com"; ollama serve
+  ```
+- **Common Ollama fixes:**
+  - **Getting `HTTP 403`?** Fully quit the Ollama tray icon (both `ollama` and `ollama app`) before restarting so it reads `OLLAMA_ORIGINS`.
+  - **Getting `Failed to fetch`?** Keep the `ollama serve` terminal open while playing — or save `OLLAMA_ORIGINS` as a Windows User environment variable and relaunch Ollama from the Start menu.
+  - **Taking a few seconds to start?** Wait ~5–10s for GPU discovery (`Listening on 127.0.0.1:11434`); `ollama.com` timeout warnings in the log are harmless for local models.
 - **Chrome:** Click **Allow** when prompted for Local Network Access.
-- **Ollama:** Set `OLLAMA_ORIGINS=https://<your-hosted-domain>` (or `*` for quick local testing) before `ollama serve`.
 - **LM Studio:** Start the server with `--cors` or toggle **Enable CORS** in Server Settings.
