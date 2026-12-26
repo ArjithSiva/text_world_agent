@@ -23,11 +23,13 @@ import {
 import { DungeonMap } from "./components/DungeonMap";
 import { TwinDungeonBoard } from "./components/TwinDungeonBoard";
 import { SpymasterBoard } from "./components/SpymasterBoard";
+import { MimicGridBoard } from "./components/MimicGridBoard";
 import { GameShelf } from "./components/GameShelf";
 import { InspectorPanel } from "./components/InspectorPanel";
 import { ModelModal, type BrowserDirectConfig } from "./components/ModelModal";
 import type {
   GameSnapshot,
+  MimicState,
   ModelsResponse,
   ReplayStep,
   ScoreRun,
@@ -139,6 +141,7 @@ export default function App() {
   const [classicSnap, setClassicSnap] = useState<GameSnapshot | null>(null);
   const [twinSnap, setTwinSnap] = useState<TwinState | null>(null);
   const [spySnap, setSpySnap] = useState<SpymasterState | null>(null);
+  const [mimicSnap, setMimicSnap] = useState<MimicState | null>(null);
 
   const [playing, setPlaying] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -199,6 +202,7 @@ export default function App() {
         if (gameId === "classic_dungeon") setClassicSnap(snap);
         if (gameId === "twin_explorers") setTwinSnap(snap);
         if (gameId === "parchment_spymaster") setSpySnap(snap);
+        if (gameId === "mimic_relic_grid") setMimicSnap(snap);
       } catch (err) {
         setErrorMsg(`Failed to start game: ${err}`);
       }
@@ -217,6 +221,7 @@ export default function App() {
       await startNewGame("classic_dungeon", chosenProv, chosenModel, "knight");
       await startNewGame("twin_explorers", chosenProv, chosenModel, "knight");
       await startNewGame("parchment_spymaster", chosenProv, chosenModel, "knight");
+      await startNewGame("mimic_relic_grid", chosenProv, chosenModel, "knight");
       await fetchScoreboard("all");
       try {
         const repRes = await fetch("/api/sample-replay");
@@ -234,6 +239,8 @@ export default function App() {
       ? twinSnap
       : activeGameId === "parchment_spymaster"
       ? spySnap
+      : activeGameId === "mimic_relic_grid"
+      ? mimicSnap
       : classicSnap;
 
   const doStepAI = useCallback(async () => {
@@ -307,7 +314,8 @@ export default function App() {
         const next = await applyRes.json();
         if (activeGameId === "classic_dungeon") setClassicSnap(next);
         else if (activeGameId === "twin_explorers") setTwinSnap(next);
-        else setSpySnap(next);
+        else if (activeGameId === "parchment_spymaster") setSpySnap(next);
+        else setMimicSnap(next);
         if (next.won || next.failed) {
           setPlaying(false);
           fetchScoreboard();
@@ -336,7 +344,8 @@ export default function App() {
       const next = await res.json();
       if (activeGameId === "classic_dungeon") setClassicSnap(next);
       else if (activeGameId === "twin_explorers") setTwinSnap(next);
-      else setSpySnap(next);
+      else if (activeGameId === "parchment_spymaster") setSpySnap(next);
+      else setMimicSnap(next);
       if (next.won || next.failed) {
         setPlaying(false);
         fetchScoreboard();
@@ -362,7 +371,8 @@ export default function App() {
       const next = await res.json();
       if (activeGameId === "classic_dungeon") setClassicSnap(next);
       else if (activeGameId === "twin_explorers") setTwinSnap(next);
-      else setSpySnap(next);
+      else if (activeGameId === "parchment_spymaster") setSpySnap(next);
+      else setMimicSnap(next);
       if (next.won || next.failed) {
         setPlaying(false);
         fetchScoreboard();
@@ -906,6 +916,66 @@ export default function App() {
             </motion.main>
           )}
 
+          {tab === "live" && activeGameId === "mimic_relic_grid" && mimicSnap && (
+            <motion.main
+              key="live-mimic"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.2 }}
+              className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_350px]"
+            >
+              <MimicGridBoard
+                state={mimicSnap}
+                busy={busy}
+                onFlipTile={(tile) => doHumanMove({ tile })}
+                onStepAI={doStepAI}
+                onSwitchMode={(mode) => startNewGame("mimic_relic_grid", provider, model, persona, { match_mode: mode })}
+                onReset={() => startNewGame("mimic_relic_grid", provider, model, persona, { match_mode: mimicSnap.match_mode })}
+              />
+              <aside className="flex flex-col gap-4">
+                <section className="tabletop-card rounded-2xl p-4">
+                  <div className="mb-2 flex items-center justify-between">
+                    <h3 className="font-display text-lg font-bold text-[#2c221a]">Match Score</h3>
+                    <span className="rounded-full bg-[#fdf0d6] px-2.5 py-0.5 font-mono-code text-xs font-semibold text-[#6e4826]">
+                      {mimicSnap.match_mode === "vs_ai" ? "Vs. AI" : "Co-Op"}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2 text-xs font-bold">
+                    <div className="rounded-xl border border-[#3b7a57]/40 bg-[#e3f0e7] p-2.5 text-[#235238]">
+                      You: {mimicSnap.human_relics} Relics
+                    </div>
+                    <div className="rounded-xl border border-[#d98a2b]/50 bg-[#fdf0d6] p-2.5 text-[#6e4826]">
+                      AI: {mimicSnap.ai_relics} Relics
+                    </div>
+                  </div>
+                </section>
+                <section className="tabletop-card rounded-2xl p-4">
+                  <h3 className="mb-2 font-display text-lg font-bold text-[#2c221a]">AI Belief Slice</h3>
+                  <pre className="font-mono-code max-h-56 overflow-auto whitespace-pre-wrap break-words rounded-xl border border-[#d9c9ac] bg-[#f4ebd9] p-3 text-[11px] leading-relaxed text-[#33271d]">
+                    {JSON.stringify(mimicSnap.world_slice, null, 2)}
+                  </pre>
+                </section>
+                <section className="tabletop-card rounded-2xl p-4">
+                  <h3 className="mb-2 font-display text-lg font-bold text-[#2c221a]">Belief Corrections</h3>
+                  {mimicSnap.corrections.length === 0 ? (
+                    <p className="rounded-xl border border-dashed border-[#d9c9ac] bg-[#fbf6ec] px-3 py-2 text-xs text-[#7d6a56]">
+                      Flip a tile to see live proximity belief updates!
+                    </p>
+                  ) : (
+                    <ul className="flex max-h-48 flex-col gap-2 overflow-y-auto">
+                      {[...mimicSnap.corrections].reverse().map((c, i) => (
+                        <li key={`${i}-${c}`} className="rounded-xl border border-[#d98a2b]/50 bg-[#fdf0d6] px-3 py-2 text-xs font-semibold text-[#5c3d22]">
+                          {c}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </section>
+              </aside>
+            </motion.main>
+          )}
+
           {tab === "replay" && replayWorldModel && replaySteps.length > 0 && (
             <motion.main
               key="replay"
@@ -989,6 +1059,7 @@ export default function App() {
                       { id: "classic_dungeon", label: "Classic Dungeon" },
                       { id: "twin_explorers", label: "Twin Explorers" },
                       { id: "parchment_spymaster", label: "Spymaster" },
+                      { id: "mimic_relic_grid", label: "Mimic Grid" },
                     ] as const
                   ).map((f) => (
                     <button

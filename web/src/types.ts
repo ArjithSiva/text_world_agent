@@ -196,3 +196,44 @@ export interface SpymasterState {
   last_response: string | null;
   history: HistoryEntry[];
 }
+
+export interface MimicTile {
+  id: string;
+  r: number;
+  c: number;
+  revealed: boolean;
+  revealed_by: "human" | "ai" | "starter" | null;
+  kind: "empty" | "relic" | "mimic" | "hidden";
+  clue: number | null;
+  belief: "unknown" | "safe" | "suspect" | "mimic" | "empty" | "relic";
+}
+
+export interface MimicState {
+  game_id: "mimic_relic_grid";
+  session_id: string;
+  provider: string;
+  model: string;
+  persona: string;
+  match_mode: "vs_ai" | "coop";
+  step: number;
+  max_steps: number;
+  won: boolean;
+  failed: boolean;
+  assisted: boolean;
+  fallbacks: number;
+  duration_s: number;
+  tiles: MimicTile[];
+  human_relics: number;
+  ai_relics: number;
+  total_relics: number;
+  mimics_found: number;
+  total_mimics: number;
+  hearts_left: number;
+  turn: "human" | "ai";
+  world_slice: Record<string, unknown>;
+  corrections: string[];
+  last_reason: string;
+  last_action: string | null;
+  last_response: string | null;
+  history: HistoryEntry[];
+}

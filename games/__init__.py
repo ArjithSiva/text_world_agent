@@ -1,5 +1,5 @@
 """
-games/__init__.py — Registry of Tabletop AI Game Shelf games.
+games/__init__.py — Registry of all 4 Tabletop AI Game Shelf games.
 """
 
 from __future__ import annotations
@@ -8,6 +8,7 @@ from typing import Type
 
 from .base import BaseGame
 from .classic_dungeon import ClassicDungeonGame
+from .mimic_relic_grid import MimicRelicGridGame
 from .parchment_spymaster import ParchmentSpymasterGame
 from .twin_explorers import TwinExplorersGame
 
@@ -15,6 +16,7 @@ GAME_CLASSES: dict[str, Type[BaseGame]] = {
     ClassicDungeonGame.id: ClassicDungeonGame,
     TwinExplorersGame.id: TwinExplorersGame,
     ParchmentSpymasterGame.id: ParchmentSpymasterGame,
+    MimicRelicGridGame.id: MimicRelicGridGame,
 }
 
 

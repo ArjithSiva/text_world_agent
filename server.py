@@ -260,6 +260,12 @@ def _build_prompt_strings(game: BaseGame, world_slice: dict[str, Any], persona: 
                 "Choose ONLY ONE word from unrevealed_words. "
                 'Return ONLY JSON: {"action": "<WORD>", "reason": "<short playful reason>"}'
             )
+    elif game.id == "mimic_relic_grid":
+        base_sys = (
+            "You are playing Mimic & Relic Grid (5x5). Pick ONE unflipped tile coordinate from allowed_actions. "
+            "Prefer safe_candidates and avoid flagged_mimics. "
+            'Return ONLY JSON: {"action": "<TILE like C4>", "reason": "<short playful reason>"}'
+        )
     else:
         base_sys = (
             "You are the AI Locksmith in a 2-player co-op dungeon. "

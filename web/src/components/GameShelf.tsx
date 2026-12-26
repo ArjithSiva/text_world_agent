@@ -44,12 +44,12 @@ const SHELF_CARDS = [
     id: "mimic_relic_grid",
     title: "Mimic & Relic Grid",
     badge: "Vs. AI / Co-Op",
-    badgeStyle: "bg-[#f9e3dd] text-[#a03d29]/80",
+    badgeStyle: "bg-[#f9e3dd] text-[#a03d29] ring-1 ring-[#c84b31]/30",
     description:
       "5×5 carved wooden grid hiding Golden Relics and sneaky Mimics with proximity clues and a live AI belief grid.",
     icon: Grid3x3,
-    iconBg: "bg-[#f9e3dd] text-[#c84b31]/70",
-    playable: false,
+    iconBg: "bg-[#f9e3dd] text-[#c84b31]",
+    playable: true,
   },
 ];
 
