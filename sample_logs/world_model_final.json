@@ -1,0 +1,72 @@
+{
+  "objective": "Find the key, unlock the treasure room, and take the treasure.",
+  "current_room": "treasure_room",
+  "rooms": {
+    "entrance": {
+      "exits": {
+        "north": {
+          "to": "hallway",
+          "locked": false
+        }
+      },
+      "objects": [],
+      "visited": true
+    },
+    "hallway": {
+      "exits": {
+        "south": {
+          "to": null,
+          "locked": false
+        },
+        "east": {
+          "to": "treasure_room",
+          "locked": false
+        },
+        "west": {
+          "to": "storage_room",
+          "locked": false
+        }
+      },
+      "objects": [],
+      "visited": true
+    },
+    "storage_room": {
+      "exits": {
+        "east": {
+          "to": "hallway",
+          "locked": false
+        }
+      },
+      "objects": [
+        "key"
+      ],
+      "visited": true
+    },
+    "treasure_room": {
+      "exits": {
+        "west": {
+          "to": null,
+          "locked": false
+        }
+      },
+      "objects": [
+        "treasure"
+      ],
+      "visited": true
+    }
+  },
+  "doors": {
+    "hallway|storage_room": {
+      "locked": false
+    }
+  },
+  "inventory": [
+    "key",
+    "treasure"
+  ],
+  "won": true,
+  "turns": 8,
+  "corrections": [
+    "Door hallway/east: corrected locked=True -> False after unlock action"
+  ]
+}
