@@ -247,6 +247,19 @@ def _build_prompt_strings(game: BaseGame, world_slice: dict[str, Any], persona: 
     hint_line = f'\nHuman co-op hint: "{hint}".' if hint else ""
     if game.id == "classic_dungeon":
         base_sys = ollama_agent.SYSTEM_PROMPT.strip()
+    elif game.id == "parchment_spymaster":
+        if world_slice.get("role") == "ai_spymaster":
+            base_sys = (
+                "You are the Spymaster in a 4x4 co-op word deduction game. "
+                "Give a 1-word clue linking team_words_left while avoiding trap_word. "
+                'Return ONLY JSON: {"clue": "WORD", "count": 2, "reason": "<short playful reason>"}'
+            )
+        else:
+            base_sys = (
+                "You are guessing parchment word cards in a 4x4 co-op deduction game from the Spymaster's clue. "
+                "Choose ONLY ONE word from unrevealed_words. "
+                'Return ONLY JSON: {"action": "<WORD>", "reason": "<short playful reason>"}'
+            )
     else:
         base_sys = (
             "You are the AI Locksmith in a 2-player co-op dungeon. "

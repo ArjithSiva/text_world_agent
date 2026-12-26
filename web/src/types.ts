@@ -162,3 +162,37 @@ export interface ReplayStep {
   game_response: string;
   corrections: string[];
 }
+
+export interface SpymasterCard {
+  word: string;
+  revealed: boolean;
+  kind: "team" | "neutral" | "trap" | "hidden";
+}
+
+export interface SpymasterState {
+  game_id: "parchment_spymaster";
+  session_id: string;
+  provider: string;
+  model: string;
+  persona: string;
+  role: "human_spymaster" | "ai_spymaster";
+  step: number;
+  max_steps: number;
+  won: boolean;
+  failed: boolean;
+  assisted: boolean;
+  fallbacks: number;
+  duration_s: number;
+  cards: SpymasterCard[];
+  current_clue: { word: string; count: number; by: string } | null;
+  guesses_left: number;
+  team_found: number;
+  team_total: number;
+  mistakes_left: number;
+  world_slice: Record<string, unknown>;
+  corrections: string[];
+  last_reason: string;
+  last_action: string | null;
+  last_response: string | null;
+  history: HistoryEntry[];
+}

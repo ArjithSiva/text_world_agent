@@ -32,13 +32,13 @@ const SHELF_CARDS = [
   {
     id: "parchment_spymaster",
     title: "Parchment Spymaster",
-    badge: "Co-Op Word Deduction",
-    badgeStyle: "bg-[#e8dac0] text-[#6c5b4c]",
+    badge: "Co-Op Deduction",
+    badgeStyle: "bg-[#e3f0e7] text-[#3b7a57] ring-1 ring-[#3b7a57]/30",
     description:
       "4×4 cozy fantasy word grid with wax-seal reveals and Role Swap — give clues or guess parchment cards with your AI teammate.",
     icon: ScrollText,
-    iconBg: "bg-[#f2e8d5] text-[#8c6239]/70",
-    playable: false,
+    iconBg: "bg-[#fdf0d6] text-[#8c6239]",
+    playable: true,
   },
   {
     id: "mimic_relic_grid",

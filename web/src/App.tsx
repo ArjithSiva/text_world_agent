@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { DungeonMap } from "./components/DungeonMap";
 import { TwinDungeonBoard } from "./components/TwinDungeonBoard";
+import { SpymasterBoard } from "./components/SpymasterBoard";
 import { GameShelf } from "./components/GameShelf";
 import { InspectorPanel } from "./components/InspectorPanel";
 import { ModelModal, type BrowserDirectConfig } from "./components/ModelModal";
@@ -30,6 +31,7 @@ import type {
   ModelsResponse,
   ReplayStep,
   ScoreRun,
+  SpymasterState,
   TwinState,
   WorldModelData,
 } from "./types";
@@ -136,6 +138,7 @@ export default function App() {
 
   const [classicSnap, setClassicSnap] = useState<GameSnapshot | null>(null);
   const [twinSnap, setTwinSnap] = useState<TwinState | null>(null);
+  const [spySnap, setSpySnap] = useState<SpymasterState | null>(null);
 
   const [playing, setPlaying] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -183,23 +186,24 @@ export default function App() {
   }, [scoreFilter]);
 
   const startNewGame = useCallback(
-    async (gameId = activeGameId, prov = provider, mod = model, per = persona) => {
+    async (gameId = activeGameId, prov = provider, mod = model, per = persona, options: Record<string, unknown> = {}) => {
       setPlaying(false);
       setErrorMsg(null);
       try {
         const res = await fetch(`/api/games/${gameId}/new`, {
           method: "POST",
           headers: { "Content-Type": "application/json", ...sessionHeaders },
-          body: JSON.stringify({ provider: prov, model: mod, persona: per, max_steps: gameId === "twin_explorers" ? 30 : 25 }),
+          body: JSON.stringify({ provider: prov, model: mod, persona: per, max_steps: gameId === "twin_explorers" ? 30 : 25, options }),
         });
         const snap = await res.json();
         if (gameId === "classic_dungeon") setClassicSnap(snap);
         if (gameId === "twin_explorers") setTwinSnap(snap);
+        if (gameId === "parchment_spymaster") setSpySnap(snap);
       } catch (err) {
         setErrorMsg(`Failed to start game: ${err}`);
       }
     },
-    [activeGameId, provider, model, persona]
+    [activeGameId, provider, model, persona, sessionHeaders]
   );
 
   // Initial load
@@ -212,6 +216,7 @@ export default function App() {
       setModel(chosenModel);
       await startNewGame("classic_dungeon", chosenProv, chosenModel, "knight");
       await startNewGame("twin_explorers", chosenProv, chosenModel, "knight");
+      await startNewGame("parchment_spymaster", chosenProv, chosenModel, "knight");
       await fetchScoreboard("all");
       try {
         const repRes = await fetch("/api/sample-replay");
@@ -224,7 +229,12 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const currentSnap = activeGameId === "twin_explorers" ? twinSnap : classicSnap;
+  const currentSnap =
+    activeGameId === "twin_explorers"
+      ? twinSnap
+      : activeGameId === "parchment_spymaster"
+      ? spySnap
+      : classicSnap;
 
   const doStepAI = useCallback(async () => {
     if (busy || !currentSnap || currentSnap.won || currentSnap.failed) return;
@@ -296,7 +306,8 @@ export default function App() {
         });
         const next = await applyRes.json();
         if (activeGameId === "classic_dungeon") setClassicSnap(next);
-        else setTwinSnap(next);
+        else if (activeGameId === "twin_explorers") setTwinSnap(next);
+        else setSpySnap(next);
         if (next.won || next.failed) {
           setPlaying(false);
           fetchScoreboard();
@@ -324,7 +335,8 @@ export default function App() {
       }
       const next = await res.json();
       if (activeGameId === "classic_dungeon") setClassicSnap(next);
-      else setTwinSnap(next);
+      else if (activeGameId === "twin_explorers") setTwinSnap(next);
+      else setSpySnap(next);
       if (next.won || next.failed) {
         setPlaying(false);
         fetchScoreboard();
@@ -349,7 +361,8 @@ export default function App() {
       });
       const next = await res.json();
       if (activeGameId === "classic_dungeon") setClassicSnap(next);
-      else setTwinSnap(next);
+      else if (activeGameId === "twin_explorers") setTwinSnap(next);
+      else setSpySnap(next);
       if (next.won || next.failed) {
         setPlaying(false);
         fetchScoreboard();
@@ -837,6 +850,62 @@ export default function App() {
             </motion.main>
           )}
 
+          {tab === "live" && activeGameId === "parchment_spymaster" && spySnap && (
+            <motion.main
+              key="live-spymaster"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.2 }}
+              className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_350px]"
+            >
+              <SpymasterBoard
+                state={spySnap}
+                busy={busy}
+                onGiveClue={(clue, count) => doHumanMove({ clue, count })}
+                onFlipCard={(word) => doHumanMove({ word })}
+                onStepAI={doStepAI}
+                onSwapRole={(nextRole) => startNewGame("parchment_spymaster", provider, model, persona, { role: nextRole })}
+                onReset={() => startNewGame("parchment_spymaster", provider, model, persona, { role: spySnap.role })}
+              />
+              <aside className="flex flex-col gap-4">
+                <section className="tabletop-card rounded-2xl p-4">
+                  <div className="mb-2 flex items-center justify-between">
+                    <h3 className="font-display text-lg font-bold text-[#2c221a]">Clue & Score</h3>
+                    <span className="rounded-full bg-[#f2e8d5] px-2.5 py-0.5 font-mono-code text-xs font-semibold text-[#5c3d22]">
+                      {spySnap.team_found} / {spySnap.team_total}
+                    </span>
+                  </div>
+                  <p className="text-xs font-bold text-[#6c5b4c]">
+                    Mistakes left: <span className="font-mono-code text-[#c84b31]">{spySnap.mistakes_left}</span>
+                  </p>
+                </section>
+                <section className="tabletop-card rounded-2xl p-4">
+                  <h3 className="mb-2 font-display text-lg font-bold text-[#2c221a]">World Slice</h3>
+                  <pre className="font-mono-code max-h-56 overflow-auto whitespace-pre-wrap break-words rounded-xl border border-[#d9c9ac] bg-[#f4ebd9] p-3 text-[11px] leading-relaxed text-[#33271d]">
+                    {JSON.stringify(spySnap.world_slice, null, 2)}
+                  </pre>
+                </section>
+                <section className="tabletop-card rounded-2xl p-4">
+                  <h3 className="mb-2 font-display text-lg font-bold text-[#2c221a]">Belief Revisions</h3>
+                  {spySnap.corrections.length === 0 ? (
+                    <p className="rounded-xl border border-dashed border-[#d9c9ac] bg-[#fbf6ec] px-3 py-2 text-xs text-[#7d6a56]">
+                      No misread clues yet!
+                    </p>
+                  ) : (
+                    <ul className="flex flex-col gap-2">
+                      {spySnap.corrections.map((c, i) => (
+                        <li key={`${i}-${c}`} className="rounded-xl border border-[#d98a2b]/50 bg-[#fdf0d6] px-3 py-2 text-xs font-semibold text-[#5c3d22]">
+                          {c}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </section>
+              </aside>
+            </motion.main>
+          )}
+
           {tab === "replay" && replayWorldModel && replaySteps.length > 0 && (
             <motion.main
               key="replay"
@@ -919,6 +988,7 @@ export default function App() {
                       { id: "all", label: "All Games" },
                       { id: "classic_dungeon", label: "Classic Dungeon" },
                       { id: "twin_explorers", label: "Twin Explorers" },
+                      { id: "parchment_spymaster", label: "Spymaster" },
                     ] as const
                   ).map((f) => (
                     <button
