@@ -91,3 +91,115 @@ body {
 .tactile-btn:active:not(:disabled) {
   transform: translateY(1.5px);
 }
+
+/* Chromium / WebKit: slim rounded parchment scrollbars, no gray arrow triangles */
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+*::-webkit-scrollbar-track {
+  background: #F3EADA;
+  border-radius: 9999px;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: #C2A684;
+  border-radius: 9999px;
+  border: 2px solid #F3EADA;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: #8C6239;
+}
+
+*::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+*::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+/* Firefox fallback only — wrapped in @supports so Chrome 121+ doesn't revert to OS arrows */
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: #C2A684 #F3EADA;
+  }
+}
+
+/* Cross-browser Cozy Tabletop range sliders */
+input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  background: transparent;
+  cursor: pointer;
+}
+
+input[type="range"]:focus {
+  outline: none;
+}
+
+input[type="range"]::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 9999px;
+  background: #E6D8C0;
+}
+
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  margin-top: -5px;
+  border-radius: 9999px;
+  background: #D98A2B;
+  border: 2px solid #FBF6EC;
+  box-shadow: 0 1px 4px rgba(44, 34, 26, 0.25);
+  transition: background-color 140ms ease, transform 140ms ease;
+}
+
+input[type="range"]::-webkit-slider-thumb:hover {
+  background: #B86F1B;
+}
+
+input[type="range"]:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 3px rgba(59, 122, 87, 0.35), 0 1px 4px rgba(44, 34, 26, 0.25);
+}
+
+input[type="range"]::-moz-range-track {
+  height: 6px;
+  border-radius: 9999px;
+  background: #E6D8C0;
+}
+
+input[type="range"]::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 9999px;
+  background: #D98A2B;
+  border: 2px solid #FBF6EC;
+  box-shadow: 0 1px 4px rgba(44, 34, 26, 0.25);
+  transition: background-color 140ms ease, transform 140ms ease;
+}
+
+input[type="range"]::-moz-range-thumb:hover {
+  background: #B86F1B;
+}
+
+input[type="range"]:focus-visible::-moz-range-thumb {
+  box-shadow: 0 0 0 3px rgba(59, 122, 87, 0.35), 0 1px 4px rgba(44, 34, 26, 0.25);
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}

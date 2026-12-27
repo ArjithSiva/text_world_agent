@@ -67,7 +67,7 @@ export function GameShelf({ activeGameId, onSelectGame }: GameShelfProps) {
         </div>
       </div>
 
-      <div className="grid gap-5 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:gap-5 md:grid-cols-2">
         {SHELF_CARDS.map((card, idx) => {
           const Icon = card.icon;
           const isCurrent = card.playable && activeGameId === card.id;
@@ -77,7 +77,7 @@ export function GameShelf({ activeGameId, onSelectGame }: GameShelfProps) {
               initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: idx * 0.05, type: "spring", stiffness: 320, damping: 26 }}
-              className={`tabletop-card relative flex flex-col justify-between rounded-2xl p-6 transition ${
+              className={`tabletop-card relative flex flex-col justify-between rounded-2xl p-4 transition sm:p-6 ${
                 card.playable
                   ? "hover:-translate-y-0.5 hover:border-[#8c6239]"
                   : "opacity-80"

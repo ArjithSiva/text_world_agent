@@ -1,5 +1,5 @@
 import { motion, AnimatePresence } from "motion/react";
-import { KeyRound, Lock, LockOpen, Gem, HelpCircle, Sparkles, Compass } from "lucide-react";
+import { KeyRound, Lock, LockOpen, Gem, HelpCircle, Sparkles, Compass, MessageSquareQuote } from "lucide-react";
 import type { WorldModelData } from "../types";
 
 interface DungeonMapProps {
@@ -10,11 +10,11 @@ interface DungeonMapProps {
   lastAction: string | null;
 }
 
-const ROOM_META: Record<string, { label: string; col: number; row: number; style: string }> = {
-  storage_room: { label: "Storage Room", col: 0, row: 0, style: "storage-room-tile" },
-  hallway: { label: "Hallway", col: 1, row: 0, style: "stone-room" },
-  treasure_room: { label: "Treasure Room", col: 2, row: 0, style: "stone-room" },
-  entrance: { label: "Entrance", col: 1, row: 1, style: "stone-room" },
+const ROOM_META: Record<string, { label: string; style: string }> = {
+  storage_room: { label: "Storage Room", style: "storage-room-tile" },
+  hallway: { label: "Hallway", style: "stone-room" },
+  treasure_room: { label: "Treasure Room", style: "stone-room" },
+  entrance: { label: "Entrance", style: "stone-room" },
 };
 
 function ExplorerPawn({ actor }: { actor: "ai" | "human" }) {
@@ -26,15 +26,15 @@ function ExplorerPawn({ actor }: { actor: "ai" | "human" }) {
       aria-label="Explorer Pawn"
     >
       <div
-        className={`flex h-12 w-12 items-center justify-center rounded-full border-2 shadow-md ${
+        className={`flex h-9 w-9 items-center justify-center rounded-full border-2 shadow-md sm:h-12 sm:w-12 ${
           actor === "human"
             ? "border-[#2c221a] bg-[#3b7a57] text-[#fbf6ec]"
             : "border-[#5c3d22] bg-[#d98a2b] text-[#2c221a]"
         }`}
       >
-        <Compass className="h-6 w-6" strokeWidth={2.2} />
+        <Compass className="h-5 w-5 sm:h-6 sm:w-6" strokeWidth={2.2} />
       </div>
-      <div className="mt-[-4px] h-2 w-8 rounded-full bg-[#2c221a]/25 blur-[1px]" />
+      <div className="mt-[-3px] h-1.5 w-6 rounded-full bg-[#2c221a]/25 blur-[1px] sm:mt-[-4px] sm:h-2 sm:w-8" />
     </motion.div>
   );
 }
@@ -65,47 +65,30 @@ export function DungeonMap({ worldModel, thought, actor = "ai", won, lastAction 
     const isCurrent = currentRoom === roomId;
 
     return (
-      <div key={roomId} className="relative flex flex-col items-center">
-        {/* Thought bubble floats above active room */}
-        <AnimatePresence mode="wait">
-          {isCurrent && thought && (
-            <motion.div
-              key={thought}
-              initial={{ opacity: 0, y: 8, scale: 0.94 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: -6, scale: 0.94 }}
-              transition={{ type: "spring", stiffness: 360, damping: 28 }}
-              className="pointer-events-none absolute -top-20 z-30 w-60 max-w-[16rem] rounded-2xl border-[1.5px] border-[#cbb896] bg-[#fffcf5] px-3.5 py-2.5 text-center text-xs font-semibold leading-snug text-[#2c221a] shadow-lg sm:w-64"
-            >
-              {thought}
-              <span className="absolute -bottom-2 left-1/2 h-3.5 w-3.5 -translate-x-1/2 rotate-45 border-r-[1.5px] border-b-[1.5px] border-[#cbb896] bg-[#fffcf5]" />
-            </motion.div>
-          )}
-        </AnimatePresence>
-
+      <div key={roomId} className="flex min-w-0 flex-col items-center">
         <motion.div
           initial={false}
           animate={{
             scale: isCurrent ? 1.02 : 1,
           }}
           transition={{ type: "spring", stiffness: 300, damping: 24 }}
-          className={`relative flex h-32 w-full max-w-[180px] flex-col items-center justify-center rounded-2xl p-3 sm:h-36 ${
+          className={`relative flex aspect-square w-full max-w-[168px] flex-col items-center justify-center rounded-xl p-1.5 sm:aspect-auto sm:h-36 sm:rounded-2xl sm:p-3 ${
             discovered ? meta.style : "fog-room"
-          } ${isCurrent ? "ring-4 ring-[#d98a2b]/45" : ""}`}
+          } ${isCurrent ? "ring-3 ring-[#d98a2b]/50 sm:ring-4" : ""}`}
         >
           {/* Room subtle corner accents */}
           {discovered && roomId === "hallway" && (
-            <span className="absolute top-2.5 left-2.5 h-2.5 w-2.5 rounded-full bg-[#d98a2b] shadow-[0_0_12px_4px_rgba(217,138,43,0.65)]" />
+            <span className="absolute top-1.5 left-1.5 h-2 w-2 rounded-full bg-[#d98a2b] shadow-[0_0_10px_3px_rgba(217,138,43,0.65)] sm:top-2.5 sm:left-2.5 sm:h-2.5 sm:w-2.5" />
           )}
 
           {!discovered ? (
             <motion.div
               animate={{ opacity: [0.65, 1, 0.65] }}
               transition={{ duration: 2.8, repeat: Infinity, ease: "easeInOut" }}
-              className="flex flex-col items-center gap-1.5 text-[#7d6a56]"
+              className="flex flex-col items-center gap-1 text-center text-[#7d6a56]"
             >
-              <HelpCircle className="h-9 w-9 text-[#a8823c]" strokeWidth={1.9} />
-              <span className="text-[11px] font-bold uppercase tracking-wider text-[#8a7661]">
+              <HelpCircle className="h-6 w-6 text-[#a8823c] sm:h-9 sm:w-9" strokeWidth={1.9} />
+              <span className="text-[9px] font-extrabold uppercase leading-tight tracking-wider text-[#8a7661] sm:text-[11px]">
                 Fog of War
               </span>
             </motion.div>
@@ -117,15 +100,15 @@ export function DungeonMap({ worldModel, thought, actor = "ai", won, lastAction 
                 <motion.div
                   animate={{ y: [0, -4, 0], rotate: [-4, 4, -4] }}
                   transition={{ duration: 2.2, repeat: Infinity, ease: "easeInOut" }}
-                  className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#fdf0d6] ring-2 ring-[#d98a2b]/60 shadow-[0_0_20px_rgba(217,138,43,0.45)]"
+                  className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#fdf0d6] ring-2 ring-[#d98a2b]/60 shadow-[0_0_18px_rgba(217,138,43,0.45)] sm:h-12 sm:w-12"
                 >
-                  <KeyRound className="h-7 w-7 text-[#b86d14]" />
+                  <KeyRound className="h-5 w-5 text-[#b86d14] sm:h-7 sm:w-7" />
                 </motion.div>
               )}
 
               {isCurrent && showKeyInStorage && roomId === "storage_room" && (
-                <div className="absolute -right-8 top-0 flex h-8 w-8 items-center justify-center rounded-lg bg-[#fdf0d6] ring-2 ring-[#d98a2b]/70 shadow">
-                  <KeyRound className="h-4 w-4 text-[#b86d14]" />
+                <div className="absolute -right-5 -top-1 flex h-6 w-6 items-center justify-center rounded-md bg-[#fdf0d6] ring-2 ring-[#d98a2b]/70 shadow sm:-right-8 sm:top-0 sm:h-8 sm:w-8 sm:rounded-lg">
+                  <KeyRound className="h-3.5 w-3.5 text-[#b86d14] sm:h-4 sm:w-4" />
                 </div>
               )}
 
@@ -133,9 +116,9 @@ export function DungeonMap({ worldModel, thought, actor = "ai", won, lastAction 
                 <motion.div
                   animate={{ scale: [1, 1.08, 1] }}
                   transition={{ duration: 1.8, repeat: Infinity, ease: "easeInOut" }}
-                  className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#fdf0d6] ring-2 ring-[#d98a2b] shadow-[0_0_22px_rgba(217,138,43,0.55)]"
+                  className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#fdf0d6] ring-2 ring-[#d98a2b] shadow-[0_0_20px_rgba(217,138,43,0.55)] sm:h-11 sm:w-11"
                 >
-                  <Gem className="h-6 w-6 text-[#c97a16]" />
+                  <Gem className="h-5 w-5 text-[#c97a16] sm:h-6 sm:w-6" />
                 </motion.div>
               )}
 
@@ -143,16 +126,16 @@ export function DungeonMap({ worldModel, thought, actor = "ai", won, lastAction 
                 <motion.div
                   initial={{ scale: 0, rotate: -20 }}
                   animate={{ scale: 1, rotate: 0 }}
-                  className="absolute -right-9 -top-2 flex h-9 w-9 items-center justify-center rounded-full bg-[#3b7a57] text-[#fbf6ec] shadow-md"
+                  className="absolute -right-5 -top-2 flex h-7 w-7 items-center justify-center rounded-full bg-[#3b7a57] text-[#fbf6ec] shadow-md sm:-right-9 sm:h-9 sm:w-9"
                 >
-                  <Sparkles className="h-4 w-4" />
+                  <Sparkles className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
                 </motion.div>
               )}
 
               {!isCurrent &&
                 !(showKeyInStorage && roomId === "storage_room") &&
                 !(showTreasureInRoom && roomId === "treasure_room") && (
-                  <span className="text-[11px] font-bold uppercase tracking-wide text-[#755b43]/70">
+                  <span className="text-[10px] font-bold uppercase tracking-wide text-[#755b43]/70 sm:text-[11px]">
                     Visited
                   </span>
                 )}
@@ -160,7 +143,7 @@ export function DungeonMap({ worldModel, thought, actor = "ai", won, lastAction 
           )}
         </motion.div>
 
-        <span className="mt-2 font-display text-sm font-bold tracking-tight text-[#3c2f23]">
+        <span className="mt-1.5 text-center font-display text-[11px] font-bold leading-tight tracking-tight text-[#3c2f23] sm:mt-2 sm:text-sm">
           {meta.label}
         </span>
       </div>
@@ -168,87 +151,111 @@ export function DungeonMap({ worldModel, thought, actor = "ai", won, lastAction 
   };
 
   return (
-    <div className="map-board relative overflow-hidden rounded-2xl px-4 pb-6 pt-24 sm:px-8 sm:pb-8 sm:pt-28">
+    <div className="map-board relative flex w-full max-w-full flex-col gap-4 overflow-hidden rounded-2xl px-3 py-5 sm:gap-5 sm:px-8 sm:py-7">
       {/* Decorative brass corner studs */}
-      <span className="absolute top-3 left-3 h-2.5 w-2.5 rounded-full bg-[#d9a85c] ring-2 ring-[#5c3d22]" />
-      <span className="absolute top-3 right-3 h-2.5 w-2.5 rounded-full bg-[#d9a85c] ring-2 ring-[#5c3d22]" />
-      <span className="absolute bottom-3 left-3 h-2.5 w-2.5 rounded-full bg-[#d9a85c] ring-2 ring-[#5c3d22]" />
-      <span className="absolute bottom-3 right-3 h-2.5 w-2.5 rounded-full bg-[#d9a85c] ring-2 ring-[#5c3d22]" />
+      <span className="absolute top-2.5 left-2.5 h-2 w-2 rounded-full bg-[#d9a85c] ring-2 ring-[#5c3d22] sm:top-3 sm:left-3 sm:h-2.5 sm:w-2.5" />
+      <span className="absolute top-2.5 right-2.5 h-2 w-2 rounded-full bg-[#d9a85c] ring-2 ring-[#5c3d22] sm:top-3 sm:right-3 sm:h-2.5 sm:w-2.5" />
+      <span className="absolute bottom-2.5 left-2.5 h-2 w-2 rounded-full bg-[#d9a85c] ring-2 ring-[#5c3d22] sm:bottom-3 sm:left-3 sm:h-2.5 sm:w-2.5" />
+      <span className="absolute bottom-2.5 right-2.5 h-2 w-2 rounded-full bg-[#d9a85c] ring-2 ring-[#5c3d22] sm:bottom-3 sm:right-3 sm:h-2.5 sm:w-2.5" />
 
       {/* Victory banner */}
       <AnimatePresence>
         {won && (
           <motion.div
-            initial={{ opacity: 0, y: -14, scale: 0.92 }}
+            initial={{ opacity: 0, y: -10, scale: 0.94 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -10 }}
-            className="absolute top-4 left-1/2 z-40 flex -translate-x-1/2 items-center gap-2 rounded-full border-2 border-[#d98a2b] bg-[#3b7a57] px-5 py-1.5 text-sm font-extrabold text-[#fbf6ec] shadow-lg"
+            exit={{ opacity: 0, y: -8 }}
+            className="mx-auto flex items-center gap-2 rounded-full border-2 border-[#d98a2b] bg-[#3b7a57] px-4 py-1.5 text-xs font-extrabold text-[#fbf6ec] shadow-lg sm:text-sm"
           >
-            <Sparkles className="h-4 w-4 text-[#ffd97d]" />
+            <Sparkles className="h-4 w-4 shrink-0 text-[#ffd97d]" />
             Treasure Claimed! Quest Complete!
           </motion.div>
         )}
       </AnimatePresence>
 
-      {/* Top row: Storage Room -- Hallway --[door]-- Treasure Room */}
-      <div className="relative mx-auto grid max-w-3xl grid-cols-[1fr_auto_1fr_auto_1fr] items-center gap-0">
-        {renderRoom("storage_room")}
-
-        {/* West corridor */}
-        <div className="flex h-6 w-8 items-center justify-center sm:w-14">
-          <div className="h-3.5 w-full border-y-2 border-[#755b43] bg-[#e9dcc2]" />
-        </div>
-
-        {renderRoom("hallway")}
-
-        {/* East corridor with lock/unlock gate */}
-        <div className="relative flex h-6 w-10 items-center justify-center sm:w-16">
-          <div className="h-3.5 w-full border-y-2 border-[#755b43] bg-[#e9dcc2]" />
+      {/* Docked AI Thought Bubble — never overlaps rooms, labels, or padlock */}
+      <AnimatePresence mode="wait">
+        {thought && (
           <motion.div
-            key={doorLocked ? "locked" : "unlocked"}
-            initial={{ scale: 0.75, rotate: -10 }}
-            animate={{ scale: 1, rotate: 0 }}
-            transition={{ type: "spring", stiffness: 420, damping: 18 }}
-            title={doorLocked ? "Locked Door" : "Door Unlocked!"}
-            className={`absolute flex h-10 w-10 items-center justify-center rounded-xl border-2 shadow-md ${
-              doorLocked
-                ? "border-[#5c2317] bg-[#c84b31] text-[#fbf6ec]"
-                : "border-[#235238] bg-[#3b7a57] text-[#fbf6ec]"
-            }`}
+            key={thought}
+            initial={{ opacity: 0, y: 4, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -4, scale: 0.98 }}
+            transition={{ type: "spring", stiffness: 360, damping: 28 }}
+            className="mx-auto flex w-full max-w-xl items-start gap-2 rounded-2xl border-[1.5px] border-[#cbb896] bg-[#fffcf5] px-3.5 py-2.5 text-left text-xs font-semibold leading-snug text-[#2c221a] shadow-sm"
           >
-            {doorLocked ? <Lock className="h-4.5 w-4.5" /> : <LockOpen className="h-4.5 w-4.5" />}
+            <MessageSquareQuote className="mt-0.5 h-4 w-4 shrink-0 text-[#d98a2b]" />
+            <span className="min-w-0 break-words">{thought}</span>
           </motion.div>
-        </div>
+        )}
+      </AnimatePresence>
 
-        {renderRoom("treasure_room")}
-      </div>
+      {/* Map Grid */}
+      <div className="mx-auto w-full max-w-3xl">
+        {/* Top row: Storage Room -- Hallway --[door]-- Treasure Room */}
+        <div className="grid grid-cols-[minmax(0,1fr)_20px_minmax(0,1fr)_36px_minmax(0,1fr)] items-start gap-0 sm:grid-cols-[minmax(0,1fr)_48px_minmax(0,1fr)_64px_minmax(0,1fr)]">
+          {renderRoom("storage_room")}
 
-      {/* Vertical connector Entrance <-> Hallway */}
-      <div className="mx-auto grid max-w-3xl grid-cols-[1fr_auto_1fr_auto_1fr] items-center">
-        <div />
-        <div />
-        <div className="flex h-10 justify-center">
-          <div className="h-full w-4 border-x-2 border-[#755b43] bg-[#e9dcc2] relative">
-            <span className="absolute left-1/2 top-1/2 h-6 -translate-x-1/2 -translate-y-1/2 border-l-2 border-dashed border-[#8c6239]/70" />
+          {/* West corridor aligned to room box vertical center */}
+          <div className="flex aspect-square w-full items-center justify-center sm:aspect-auto sm:h-36">
+            <div className="h-2.5 w-full border-y-2 border-[#755b43] bg-[#e9dcc2] sm:h-3.5" />
           </div>
-        </div>
-        <div />
-        <div />
-      </div>
 
-      {/* Bottom row: Entrance */}
-      <div className="mx-auto grid max-w-3xl grid-cols-[1fr_auto_1fr_auto_1fr] items-center">
-        <div />
-        <div />
-        {renderRoom("entrance")}
-        <div />
-        <div />
+          {renderRoom("hallway")}
+
+          {/* East corridor with lock/unlock gate aligned to room box vertical center */}
+          <div className="relative flex aspect-square w-full items-center justify-center sm:aspect-auto sm:h-36">
+            <div className="h-2.5 w-full border-y-2 border-[#755b43] bg-[#e9dcc2] sm:h-3.5" />
+            <motion.div
+              key={doorLocked ? "locked" : "unlocked"}
+              initial={{ scale: 0.75, rotate: -10 }}
+              animate={{ scale: 1, rotate: 0 }}
+              transition={{ type: "spring", stiffness: 420, damping: 18 }}
+              title={doorLocked ? "Locked Door" : "Door Unlocked!"}
+              className={`absolute flex h-8 w-8 items-center justify-center rounded-lg border-2 shadow-md sm:h-10 sm:w-10 sm:rounded-xl ${
+                doorLocked
+                  ? "border-[#5c2317] bg-[#c84b31] text-[#fbf6ec]"
+                  : "border-[#235238] bg-[#3b7a57] text-[#fbf6ec]"
+              }`}
+            >
+              {doorLocked ? (
+                <Lock className="h-4 w-4 sm:h-4.5 sm:w-4.5" />
+              ) : (
+                <LockOpen className="h-4 w-4 sm:h-4.5 sm:w-4.5" />
+              )}
+            </motion.div>
+          </div>
+
+          {renderRoom("treasure_room")}
+        </div>
+
+        {/* Vertical connector Entrance <-> Hallway */}
+        <div className="grid grid-cols-[minmax(0,1fr)_20px_minmax(0,1fr)_36px_minmax(0,1fr)] items-center sm:grid-cols-[minmax(0,1fr)_48px_minmax(0,1fr)_64px_minmax(0,1fr)]">
+          <div />
+          <div />
+          <div className="flex h-7 justify-center sm:h-10">
+            <div className="relative h-full w-3 border-x-2 border-[#755b43] bg-[#e9dcc2] sm:w-4">
+              <span className="absolute left-1/2 top-1/2 h-4 -translate-x-1/2 -translate-y-1/2 border-l-2 border-dashed border-[#8c6239]/70 sm:h-6" />
+            </div>
+          </div>
+          <div />
+          <div />
+        </div>
+
+        {/* Bottom row: Entrance */}
+        <div className="grid grid-cols-[minmax(0,1fr)_20px_minmax(0,1fr)_36px_minmax(0,1fr)] items-start sm:grid-cols-[minmax(0,1fr)_48px_minmax(0,1fr)_64px_minmax(0,1fr)]">
+          <div />
+          <div />
+          {renderRoom("entrance")}
+          <div />
+          <div />
+        </div>
       </div>
 
       {/* Subtle last action chip */}
       {lastAction && (
-        <div className="mt-4 flex justify-center">
-          <span className="rounded-full border border-[#d9c9ac] bg-[#fbf6ec]/90 px-3 py-1 text-xs font-bold text-[#6c5b4c] shadow-sm">
+        <div className="flex justify-center">
+          <span className="rounded-full border border-[#d9c9ac] bg-[#fbf6ec]/90 px-3 py-1 text-[11px] font-bold text-[#6c5b4c] shadow-sm sm:text-xs">
             Last move:{" "}
             <span className="font-mono-code text-[#2c221a]">{lastAction}</span>
           </span>

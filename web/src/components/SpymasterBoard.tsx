@@ -11,6 +11,7 @@ import {
   RotateCcw,
 } from "lucide-react";
 import type { SpymasterCard, SpymasterState } from "../types";
+import { ParchmentSelect } from "./ParchmentSelect";
 
 interface SpymasterBoardProps {
   state: SpymasterState;
@@ -60,18 +61,18 @@ export function SpymasterBoard({
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="map-board relative overflow-hidden rounded-2xl px-4 pb-6 pt-20 sm:px-6 sm:pb-7 sm:pt-24">
-        <span className="absolute top-3 left-3 h-2.5 w-2.5 rounded-full bg-[#d9a85c] ring-2 ring-[#5c3d22]" />
-        <span className="absolute top-3 right-3 h-2.5 w-2.5 rounded-full bg-[#d9a85c] ring-2 ring-[#5c3d22]" />
-        <span className="absolute bottom-3 left-3 h-2.5 w-2.5 rounded-full bg-[#d9a85c] ring-2 ring-[#5c3d22]" />
-        <span className="absolute bottom-3 right-3 h-2.5 w-2.5 rounded-full bg-[#d9a85c] ring-2 ring-[#5c3d22]" />
+      <div className="map-board relative flex flex-col gap-3.5 overflow-hidden rounded-2xl px-3 py-5 sm:gap-4 sm:px-6 sm:py-6">
+        <span className="absolute top-2.5 left-2.5 h-2 w-2 rounded-full bg-[#d9a85c] ring-2 ring-[#5c3d22] sm:top-3 sm:left-3 sm:h-2.5 sm:w-2.5" />
+        <span className="absolute top-2.5 right-2.5 h-2 w-2 rounded-full bg-[#d9a85c] ring-2 ring-[#5c3d22] sm:top-3 sm:right-3 sm:h-2.5 sm:w-2.5" />
+        <span className="absolute bottom-2.5 left-2.5 h-2 w-2 rounded-full bg-[#d9a85c] ring-2 ring-[#5c3d22] sm:bottom-3 sm:left-3 sm:h-2.5 sm:w-2.5" />
+        <span className="absolute bottom-2.5 right-2.5 h-2 w-2 rounded-full bg-[#d9a85c] ring-2 ring-[#5c3d22] sm:bottom-3 sm:right-3 sm:h-2.5 sm:w-2.5" />
 
         {/* Clue ribbon */}
-        <div className="absolute top-4 left-1/2 z-20 flex -translate-x-1/2 flex-wrap items-center justify-center gap-2">
-          <div className="inline-flex items-center gap-2 rounded-full border-2 border-[#d98a2b] bg-[#fffcf5] px-4 py-1 text-xs font-extrabold text-[#2c221a] shadow-md">
-            <Sparkles className="h-3.5 w-3.5 text-[#d98a2b]" />
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          <div className="inline-flex max-w-full items-center gap-1.5 rounded-full border-2 border-[#d98a2b] bg-[#fffcf5] px-3 py-1 text-[11px] font-extrabold text-[#2c221a] shadow-md sm:gap-2 sm:px-4 sm:text-xs">
+            <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#d98a2b]" />
             {state.current_clue ? (
-              <span>
+              <span className="truncate">
                 Clue: <span className="font-mono-code text-[#3b7a57]">{state.current_clue.word}</span> ·{" "}
                 {state.current_clue.count} ({state.guesses_left} left)
               </span>
@@ -99,7 +100,7 @@ export function SpymasterBoard({
               initial={{ opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -4 }}
-              className="mx-auto mb-4 max-w-lg rounded-2xl border-[1.5px] border-[#cbb896] bg-[#fffcf5] px-4 py-2 text-center text-xs font-bold text-[#2c221a] shadow-md"
+              className="mx-auto w-full max-w-lg rounded-2xl border-[1.5px] border-[#cbb896] bg-[#fffcf5] px-3.5 py-2 text-center text-xs font-bold leading-snug text-[#2c221a] shadow-sm"
             >
               {state.last_reason}
             </motion.div>
@@ -107,7 +108,7 @@ export function SpymasterBoard({
         </AnimatePresence>
 
         {/* 4x4 Word Card Grid */}
-        <div className="mx-auto grid max-w-2xl grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-3">
+        <div className="mx-auto grid w-full max-w-2xl grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
           {state.cards.map((card) => {
             const canClick = !busy && !state.won && !state.failed && !card.revealed && !isHumanSpymaster;
             return (
@@ -118,12 +119,12 @@ export function SpymasterBoard({
                 whileTap={canClick ? { scale: 0.97 } : undefined}
                 disabled={!canClick}
                 onClick={() => onFlipCard(card.word)}
-                className={`relative flex h-20 flex-col items-center justify-center rounded-xl border-2 px-2 text-center font-display text-sm font-bold tracking-wide transition sm:h-24 ${cardStyle(
+                className={`relative flex h-16 min-w-0 flex-col items-center justify-center rounded-xl border-2 px-2 text-center font-display text-xs font-bold leading-tight tracking-wide transition sm:h-24 sm:text-sm ${cardStyle(
                   card,
                   isHumanSpymaster
                 )} ${canClick ? "cursor-pointer" : "cursor-default"}`}
               >
-                <span>{card.word}</span>
+                <span className="break-words">{card.word}</span>
                 {card.revealed && card.kind === "team" && (
                   <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-[#fbf6ec]/20 px-2 py-0.5 text-[10px] font-sans font-extrabold">
                     <Stamp className="h-3 w-3" /> SEALED
@@ -164,17 +165,14 @@ export function SpymasterBoard({
               placeholder="1-word clue (e.g. TREASURE)..."
               className="min-w-[180px] flex-1 rounded-xl border border-[#d9c9ac] bg-[#fffcf5] px-3 py-2 text-xs font-bold text-[#2c221a]"
             />
-            <select
-              value={clueCount}
-              onChange={(e) => setClueCount(Number(e.target.value))}
-              className="rounded-xl border border-[#d9c9ac] bg-[#fffcf5] px-2.5 py-2 text-xs font-bold"
-            >
-              {[1, 2, 3].map((n) => (
-                <option key={n} value={n}>
-                  {n}
-                </option>
-              ))}
-            </select>
+            <ParchmentSelect
+              value={String(clueCount)}
+              onChange={(val) => setClueCount(Number(val))}
+              options={[1, 2, 3].map((n) => ({ value: String(n), label: String(n) }))}
+              ariaLabel="Clue Count"
+              className="w-[68px]"
+              buttonClassName="rounded-xl py-2 pl-3 pr-2.5"
+            />
             <button
               type="submit"
               disabled={busy || !clueWord.trim() || state.won || state.failed}

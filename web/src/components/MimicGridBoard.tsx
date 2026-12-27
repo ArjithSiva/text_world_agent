@@ -67,14 +67,14 @@ export function MimicGridBoard({
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="map-board relative overflow-hidden rounded-2xl px-4 pb-6 pt-16 sm:px-6 sm:pb-7 sm:pt-20">
-        <span className="absolute top-3 left-3 h-2.5 w-2.5 rounded-full bg-[#d9a85c] ring-2 ring-[#5c3d22]" />
-        <span className="absolute top-3 right-3 h-2.5 w-2.5 rounded-full bg-[#d9a85c] ring-2 ring-[#5c3d22]" />
-        <span className="absolute bottom-3 left-3 h-2.5 w-2.5 rounded-full bg-[#d9a85c] ring-2 ring-[#5c3d22]" />
-        <span className="absolute bottom-3 right-3 h-2.5 w-2.5 rounded-full bg-[#d9a85c] ring-2 ring-[#5c3d22]" />
+      <div className="map-board relative flex flex-col gap-3.5 overflow-hidden rounded-2xl px-2.5 py-5 sm:gap-4 sm:px-6 sm:py-6">
+        <span className="absolute top-2.5 left-2.5 h-2 w-2 rounded-full bg-[#d9a85c] ring-2 ring-[#5c3d22] sm:top-3 sm:left-3 sm:h-2.5 sm:w-2.5" />
+        <span className="absolute top-2.5 right-2.5 h-2 w-2 rounded-full bg-[#d9a85c] ring-2 ring-[#5c3d22] sm:top-3 sm:right-3 sm:h-2.5 sm:w-2.5" />
+        <span className="absolute bottom-2.5 left-2.5 h-2 w-2 rounded-full bg-[#d9a85c] ring-2 ring-[#5c3d22] sm:bottom-3 sm:left-3 sm:h-2.5 sm:w-2.5" />
+        <span className="absolute bottom-2.5 right-2.5 h-2 w-2 rounded-full bg-[#d9a85c] ring-2 ring-[#5c3d22] sm:bottom-3 sm:right-3 sm:h-2.5 sm:w-2.5" />
 
         {/* Status ribbon */}
-        <div className="absolute top-4 left-1/2 z-20 flex -translate-x-1/2 flex-wrap items-center justify-center gap-2">
+        <div className="flex flex-wrap items-center justify-center gap-2">
           <span className="inline-flex items-center gap-1 rounded-full border border-[#d9c9ac] bg-[#fffcf5] px-3 py-1 text-xs font-extrabold text-[#c84b31] shadow-sm">
             {Array.from({ length: 3 }).map((_, i) => (
               <Heart
@@ -107,7 +107,7 @@ export function MimicGridBoard({
               initial={{ opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -4 }}
-              className="mx-auto mb-4 max-w-lg rounded-2xl border-[1.5px] border-[#cbb896] bg-[#fffcf5] px-4 py-2 text-center text-xs font-bold text-[#2c221a] shadow-md"
+              className="mx-auto w-full max-w-lg rounded-2xl border-[1.5px] border-[#cbb896] bg-[#fffcf5] px-3.5 py-2 text-center text-xs font-bold leading-snug text-[#2c221a] shadow-sm"
             >
               {state.last_reason}
             </motion.div>
@@ -115,17 +115,17 @@ export function MimicGridBoard({
         </AnimatePresence>
 
         {/* 5x5 Carved Wooden Tile Grid */}
-        <div className="mx-auto max-w-md">
-          <div className="mb-1.5 grid grid-cols-[24px_repeat(5,1fr)] gap-2 text-center font-mono-code text-[11px] font-bold text-[#6c5b4c]">
+        <div className="mx-auto w-full max-w-md">
+          <div className="mb-1.5 grid grid-cols-[18px_repeat(5,minmax(0,1fr))] gap-1.5 text-center font-mono-code text-[10px] font-bold text-[#6c5b4c] sm:grid-cols-[24px_repeat(5,minmax(0,1fr))] sm:gap-2 sm:text-[11px]">
             <div />
             {COLS.map((c) => (
               <div key={c}>{c}</div>
             ))}
           </div>
-          <div className="flex flex-col gap-2">
+          <div className="flex flex-col gap-1.5 sm:gap-2">
             {[0, 1, 2, 3, 4].map((r) => (
-              <div key={r} className="grid grid-cols-[24px_repeat(5,1fr)] items-center gap-2">
-                <div className="text-center font-mono-code text-[11px] font-bold text-[#6c5b4c]">
+              <div key={r} className="grid grid-cols-[18px_repeat(5,minmax(0,1fr))] items-center gap-1.5 sm:grid-cols-[24px_repeat(5,minmax(0,1fr))] sm:gap-2">
+                <div className="text-center font-mono-code text-[10px] font-bold text-[#6c5b4c] sm:text-[11px]">
                   {r + 1}
                 </div>
                 {state.tiles

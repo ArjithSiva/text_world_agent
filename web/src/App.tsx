@@ -19,13 +19,17 @@ import {
   Hand,
   User,
   LockOpen,
+  HelpCircle,
 } from "lucide-react";
 import { DungeonMap } from "./components/DungeonMap";
 import { TwinDungeonBoard } from "./components/TwinDungeonBoard";
 import { SpymasterBoard } from "./components/SpymasterBoard";
 import { MimicGridBoard } from "./components/MimicGridBoard";
+import { ParchmentSelect } from "./components/ParchmentSelect";
 import { GameShelf } from "./components/GameShelf";
 import { InspectorPanel } from "./components/InspectorPanel";
+import { MissionStrip } from "./components/MissionStrip";
+import { GuideModal } from "./components/GuideModal";
 import { ModelModal, type BrowserDirectConfig } from "./components/ModelModal";
 import type {
   GameSnapshot,
@@ -128,6 +132,7 @@ export default function App() {
   const [modelsData, setModelsData] = useState<ModelsResponse | null>(null);
   const [scanning, setScanning] = useState(false);
   const [modelModalOpen, setModelModalOpen] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
 
   const [provider, setProvider] = useState("mock");
   const [model, setModel] = useState("Mock Agent");
@@ -450,26 +455,39 @@ export default function App() {
     : "ai";
 
   return (
-    <div className="min-h-screen px-4 py-4 sm:px-6 lg:px-8">
+    <div className="min-h-screen overflow-x-hidden px-3 py-3 sm:px-6 sm:py-4 lg:px-8">
       <div className="mx-auto max-w-[1440px]">
         {/* HEADER */}
-        <header className="tabletop-card mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3 sm:px-5">
-          <button
-            onClick={() => setTab("shelf")}
-            className="flex items-center gap-2.5 text-left"
-          >
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#8c6239]/40 bg-[#fdf0d6] text-[#8c6239] shadow-sm">
-              <Compass className="h-5 w-5" strokeWidth={2.2} />
-            </div>
-            <div>
-              <h1 className="font-display text-xl font-bold leading-none tracking-tight text-[#2c221a]">
-                Text World Agent
-              </h1>
-              <span className="text-[11px] font-bold text-[#6c5b4c]">
-                Tabletop AI Game Shelf
-              </span>
-            </div>
-          </button>
+        <header className="tabletop-card mb-4 flex flex-wrap items-center justify-between gap-2.5 rounded-2xl px-3 py-2.5 sm:mb-5 sm:gap-3 sm:px-5 sm:py-3">
+          <div className="flex w-full items-center justify-between gap-2 sm:w-auto">
+            <button
+              onClick={() => setTab("shelf")}
+              className="flex items-center gap-2 text-left sm:gap-2.5"
+            >
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#8c6239]/40 bg-[#fdf0d6] text-[#8c6239] shadow-sm sm:h-10 sm:w-10">
+                <Compass className="h-4.5 w-4.5 sm:h-5 sm:w-5" strokeWidth={2.2} />
+              </div>
+              <div>
+                <h1 className="font-display text-lg font-bold leading-none tracking-tight text-[#2c221a] sm:text-xl">
+                  Text World Agent
+                </h1>
+                <span className="text-[10px] font-bold text-[#6c5b4c] sm:text-[11px]">
+                  Tabletop AI Game Shelf
+                </span>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setGuideOpen(true)}
+              aria-label="How Text World Agent Works"
+              title="How Text World Agent Works"
+              className="tactile-btn inline-flex items-center gap-1 rounded-full border border-[#d9c9ac] bg-[#fdf0d6] px-2.5 py-1.5 text-xs font-extrabold text-[#5c3d22] hover:bg-[#f3eada] sm:hidden"
+            >
+              <HelpCircle className="h-3.5 w-3.5 text-[#8c6239]" />
+              <span>Guide</span>
+            </button>
+          </div>
 
           {/* Shared Model Switcher */}
           <div className="flex flex-wrap items-center gap-2 rounded-full border border-[#d9c9ac] bg-[#f2e8d5]/80 px-2.5 py-1.5">
@@ -501,7 +519,14 @@ export default function App() {
               </span>
             )}
             <span
-              className={`rounded-full px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wide ${
+              title={
+                activeGameId === "twin_explorers" && tab === "live"
+                  ? "Lets you whisper hints to guide the AI explorer"
+                  : currentSnap?.assisted
+                  ? "Human hints or takeover used during this run"
+                  : "AI is playing independently without hints"
+              }
+              className={`rounded-full px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wide whitespace-nowrap ${
                 activeGameId === "twin_explorers"
                   ? "bg-[#fdf0d6] text-[#9b5b10] ring-1 ring-[#d98a2b]/50"
                   : currentSnap?.assisted
@@ -517,24 +542,24 @@ export default function App() {
             </span>
           </div>
 
-          {/* Nav Tabs + Persona */}
-          <div className="flex flex-wrap items-center gap-2.5">
-            <div className="flex items-center rounded-full border border-[#d9c9ac] bg-[#f2e8d5] p-1">
+          {/* Nav Tabs + Persona + Guide */}
+          <div className="flex w-full flex-wrap items-center justify-between gap-2 sm:w-auto sm:justify-end sm:gap-2.5">
+            <div className="no-scrollbar flex max-w-full items-center overflow-x-auto rounded-full border border-[#d9c9ac] bg-[#f2e8d5] p-1">
               {(
                 [
-                  { id: "shelf", label: "Game Shelf", icon: LayoutGrid },
-                  { id: "live", label: "Play", icon: Compass },
-                  { id: "replay", label: "Replay", icon: History },
-                  { id: "scoreboard", label: "Scoreboard", icon: Trophy },
+                  { id: "shelf", label: "Game Shelf", short: "Shelf", icon: LayoutGrid },
+                  { id: "live", label: "Play", short: "Play", icon: Compass },
+                  { id: "replay", label: "Replay", short: "Replay", icon: History },
+                  { id: "scoreboard", label: "Scoreboard", short: "Scores", icon: Trophy },
                 ] as const
-              ).map(({ id, label, icon: Icon }) => (
+              ).map(({ id, label, short, icon: Icon }) => (
                 <button
                   key={id}
                   onClick={() => {
                     setTab(id);
                     if (id === "scoreboard") fetchScoreboard();
                   }}
-                  className={`relative flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-extrabold transition ${
+                  className={`relative flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-extrabold whitespace-nowrap transition sm:gap-1.5 sm:px-3 sm:text-xs ${
                     tab === id ? "text-[#fbf6ec]" : "text-[#5c3d22] hover:text-[#2c221a]"
                   }`}
                 >
@@ -545,26 +570,38 @@ export default function App() {
                       className="absolute inset-0 rounded-full bg-[#3b7a57]"
                     />
                   )}
-                  <Icon className="relative z-10 h-3.5 w-3.5" />
-                  <span className="relative z-10">{label}</span>
+                  <Icon className="relative z-10 h-3.5 w-3.5 shrink-0" />
+                  <span className="relative z-10 sm:hidden">{short}</span>
+                  <span className="relative z-10 hidden sm:inline">{label}</span>
                 </button>
               ))}
             </div>
 
-            <div className="flex items-center gap-1.5 rounded-full border border-[#d9c9ac] bg-[#fdf0d6] px-3 py-1.5 text-xs font-extrabold text-[#5c3d22]">
-              <Shield className="h-3.5 w-3.5 text-[#8c6239]" />
-              <select
-                value={persona}
-                onChange={(e) => setPersona(e.target.value)}
-                aria-label="Explorer Persona"
-                className="bg-transparent text-xs font-extrabold text-[#5c3d22] focus:outline-none"
+            <div className="flex items-center gap-2">
+              <div title="Changes voice and commentary only — not rules or intelligence">
+                <ParchmentSelect
+                  value={persona}
+                  onChange={setPersona}
+                  options={PERSONA_OPTIONS.map((p) => ({ value: p.id, label: p.label }))}
+                  ariaLabel="Explorer Persona — Changes voice and commentary only, not rules or intelligence"
+                  variant="pill"
+                  icon={<Shield className="h-3.5 w-3.5 text-[#8c6239]" />}
+                  buttonClassName="bg-[#fdf0d6] text-[#5c3d22] hover:bg-[#f3eada] pr-3"
+                  menuClassName="right-0 left-auto min-w-[205px]"
+                  className="min-w-[162px] sm:min-w-[180px]"
+                />
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setGuideOpen(true)}
+                aria-label="How Text World Agent Works"
+                title="How Text World Agent Works"
+                className="tactile-btn hidden items-center gap-1 rounded-full border border-[#d9c9ac] bg-[#fdf0d6] px-2.5 py-1.5 text-xs font-extrabold text-[#5c3d22] hover:bg-[#f3eada] sm:inline-flex"
               >
-                {PERSONA_OPTIONS.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.label}
-                  </option>
-                ))}
-              </select>
+                <HelpCircle className="h-3.5 w-3.5 text-[#8c6239]" />
+                <span>Guide</span>
+              </button>
             </div>
           </div>
         </header>
@@ -610,9 +647,21 @@ export default function App() {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -8 }}
               transition={{ duration: 0.2 }}
-              className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_350px]"
+              className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_350px]"
             >
-              <div className="flex flex-col gap-4">
+              <div className="flex min-w-0 flex-col gap-4">
+                <MissionStrip
+                  goal="Explore the 4-room dungeon, grab the key in Storage Room, unlock the Treasure Room door, and claim the treasure."
+                  aiRole="Chooses moves from the compact World Slice JSON and self-corrects its map when surprised."
+                  humanRole="Watch live, whisper co-op hints, or toggle Tag-Team to take over any turn."
+                  status={
+                    classicSnap.won
+                      ? "Treasure claimed! Press Reset to run again."
+                      : classicSnap.failed
+                      ? "Turn limit reached. Press Reset to try another run."
+                      : `Turn ${classicSnap.step}/${classicSnap.max_steps} — currently in ${classicSnap.world_model.current_room.replace(/_/g, " ")}.`
+                  }
+                />
                 <DungeonMap
                   worldModel={classicSnap.world_model}
                   thought={classicSnap.last_reason}
@@ -621,8 +670,8 @@ export default function App() {
                   lastAction={classicSnap.last_action}
                 />
                 <div className="tabletop-card flex flex-col gap-3 rounded-2xl p-4">
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
+                    <div className="flex flex-wrap items-center gap-2">
                       <button
                         onClick={() => {
                           setTakeover(false);
@@ -647,7 +696,7 @@ export default function App() {
                       >
                         <RotateCcw className="h-4 w-4" /> Reset
                       </button>
-                      <div className="ml-1 flex items-center rounded-lg border border-[#d9c9ac] bg-[#fbf6ec] p-0.5">
+                      <div className="flex items-center rounded-lg border border-[#d9c9ac] bg-[#fbf6ec] p-0.5 sm:ml-1">
                         {([1, 2, 4] as const).map((s) => (
                           <button
                             key={s}
@@ -674,7 +723,7 @@ export default function App() {
                       Tag-Team: {takeover ? "ON" : "OFF"}
                     </button>
                   </div>
-                  <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#e8dac0] pt-3">
+                  <div className="flex flex-col gap-3 border-t border-[#e8dac0] pt-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
                     <div className="flex flex-wrap items-center gap-1.5">
                       {classicSnap.world_slice.allowed_actions.map((act) => (
                         <button
@@ -698,7 +747,7 @@ export default function App() {
                         setPendingHint(hint.trim());
                         setHint("");
                       }}
-                      className="flex min-w-[220px] flex-1 max-w-sm items-center gap-1.5"
+                      className="flex w-full min-w-0 items-center gap-1.5 sm:flex-1 sm:max-w-sm"
                     >
                       <input
                         value={hint}
@@ -718,7 +767,7 @@ export default function App() {
                   )}
                 </div>
               </div>
-              <aside>
+              <aside className="min-w-0">
                 <InspectorPanel
                   worldModel={classicSnap.world_model}
                   worldSlice={classicSnap.world_slice}
@@ -736,9 +785,21 @@ export default function App() {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -8 }}
               transition={{ duration: 0.2 }}
-              className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_350px]"
+              className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_350px]"
             >
-              <div className="flex flex-col gap-4">
+              <div className="flex min-w-0 flex-col gap-4">
+                <MissionStrip
+                  goal="Work together to unlock the Grand Vault by holding the West pressure plate while the AI Locksmith fetches the key."
+                  aiRole="AI Locksmith explores the East rooms, collects the key, and unlocks the Vault Gate."
+                  humanRole="Human Scout moves to Plate West and presses the pressure plate to hold the gate open."
+                  status={
+                    twinSnap.won
+                      ? "Grand Vault breached! Press Reset for a new run."
+                      : twinSnap.failed
+                      ? "Turn limit reached. Press Reset to try again."
+                      : `Plate is ${twinSnap.plate_west_pressed ? "HELD OPEN" : "released"} · Key is ${twinSnap.has_key ? "collected" : "in Key Alcove"}.`
+                  }
+                />
                 <TwinDungeonBoard state={twinSnap} />
 
                 {/* Co-Op Controls */}
@@ -820,24 +881,30 @@ export default function App() {
                 </section>
 
                 <section className="tabletop-card rounded-2xl p-4">
-                  <div className="mb-2 flex items-center justify-between">
-                    <h3 className="font-display text-lg font-bold text-[#2c221a]">World Slice</h3>
+                  <div className="mb-1.5 flex items-center justify-between">
+                    <h3 className="font-display text-lg font-bold text-[#2c221a]">World Slice Inspector</h3>
                     <span className="rounded-full bg-[#e3f0e7] px-2 py-0.5 text-[10px] font-extrabold text-[#3b7a57]">
                       Compact
                     </span>
                   </div>
+                  <p className="mb-2.5 text-[11px] leading-snug text-[#6c5b4c]">
+                    The compact memory sheet the AI reads this turn — no long chat history.
+                  </p>
                   <pre className="font-mono-code max-h-56 overflow-auto whitespace-pre-wrap break-words rounded-xl border border-[#d9c9ac] bg-[#f4ebd9] p-3 text-[11px] leading-relaxed text-[#33271d]">
                     {JSON.stringify(twinSnap.world_slice, null, 2)}
                   </pre>
                 </section>
 
                 <section className="tabletop-card rounded-2xl p-4">
-                  <div className="mb-2 flex items-center justify-between">
+                  <div className="mb-1.5 flex items-center justify-between">
                     <h3 className="font-display text-lg font-bold text-[#2c221a]">Belief Corrections</h3>
                     <span className="font-mono-code text-xs font-bold text-[#8c6239]">
                       {twinSnap.corrections.length}
                     </span>
                   </div>
+                  <p className="mb-2.5 text-[11px] leading-snug text-[#6c5b4c]">
+                    Times reality contradicted the AI&apos;s guess and forced it to update its map.
+                  </p>
                   {twinSnap.corrections.length === 0 ? (
                     <p className="rounded-xl border border-dashed border-[#d9c9ac] bg-[#fbf6ec] px-3 py-2 text-xs text-[#7d6a56]">
                       Move Scout west & press the plate to trigger a live gate belief update!
@@ -867,17 +934,43 @@ export default function App() {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -8 }}
               transition={{ duration: 0.2 }}
-              className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_350px]"
+              className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_350px]"
             >
-              <SpymasterBoard
-                state={spySnap}
-                busy={busy}
-                onGiveClue={(clue, count) => doHumanMove({ clue, count })}
-                onFlipCard={(word) => doHumanMove({ word })}
-                onStepAI={doStepAI}
-                onSwapRole={(nextRole) => startNewGame("parchment_spymaster", provider, model, persona, { role: nextRole })}
-                onReset={() => startNewGame("parchment_spymaster", provider, model, persona, { role: spySnap.role })}
-              />
+              <div className="flex min-w-0 flex-col gap-4">
+                <MissionStrip
+                  goal="Find all team parchment cards on the 4×4 word grid before hitting the curse card or running out of mistakes."
+                  aiRole={
+                    spySnap.role === "human_spymaster"
+                      ? "AI Operative reads your 1-word clue and guesses which parchment cards match."
+                      : "AI Spymaster sees the secret card colors and gives you a clever 1-word clue."
+                  }
+                  humanRole={
+                    spySnap.role === "human_spymaster"
+                      ? "Human Spymaster gives a 1-word clue connecting team cards without hinting at the curse."
+                      : "Human Operative flips parchment cards based on the AI's clue."
+                  }
+                  status={
+                    spySnap.won
+                      ? "All team cards sealed! Victory!"
+                      : spySnap.failed
+                      ? "Quest ended. Press Reset for a new 4×4 board."
+                      : spySnap.current_clue
+                      ? `Active clue: ${spySnap.current_clue.word} (${spySnap.guesses_left} guess${spySnap.guesses_left === 1 ? "" : "es"} left).`
+                      : spySnap.role === "human_spymaster"
+                      ? "Waiting for your 1-word clue below."
+                      : "Click 'AI Give Clue' to start the round."
+                  }
+                />
+                <SpymasterBoard
+                  state={spySnap}
+                  busy={busy}
+                  onGiveClue={(clue, count) => doHumanMove({ clue, count })}
+                  onFlipCard={(word) => doHumanMove({ word })}
+                  onStepAI={doStepAI}
+                  onSwapRole={(nextRole) => startNewGame("parchment_spymaster", provider, model, persona, { role: nextRole })}
+                  onReset={() => startNewGame("parchment_spymaster", provider, model, persona, { role: spySnap.role })}
+                />
+              </div>
               <aside className="flex flex-col gap-4">
                 <section className="tabletop-card rounded-2xl p-4">
                   <div className="mb-2 flex items-center justify-between">
@@ -891,13 +984,19 @@ export default function App() {
                   </p>
                 </section>
                 <section className="tabletop-card rounded-2xl p-4">
-                  <h3 className="mb-2 font-display text-lg font-bold text-[#2c221a]">World Slice</h3>
+                  <h3 className="mb-1 font-display text-lg font-bold text-[#2c221a]">World Slice Inspector</h3>
+                  <p className="mb-2.5 text-[11px] leading-snug text-[#6c5b4c]">
+                    The compact memory sheet the AI reads this turn — no long chat history.
+                  </p>
                   <pre className="font-mono-code max-h-56 overflow-auto whitespace-pre-wrap break-words rounded-xl border border-[#d9c9ac] bg-[#f4ebd9] p-3 text-[11px] leading-relaxed text-[#33271d]">
                     {JSON.stringify(spySnap.world_slice, null, 2)}
                   </pre>
                 </section>
                 <section className="tabletop-card rounded-2xl p-4">
-                  <h3 className="mb-2 font-display text-lg font-bold text-[#2c221a]">Belief Revisions</h3>
+                  <h3 className="mb-1 font-display text-lg font-bold text-[#2c221a]">Belief Corrections</h3>
+                  <p className="mb-2.5 text-[11px] leading-snug text-[#6c5b4c]">
+                    Times reality contradicted the AI&apos;s guess and forced it to update its map.
+                  </p>
                   {spySnap.corrections.length === 0 ? (
                     <p className="rounded-xl border border-dashed border-[#d9c9ac] bg-[#fbf6ec] px-3 py-2 text-xs text-[#7d6a56]">
                       No misread clues yet!
@@ -923,16 +1022,34 @@ export default function App() {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -8 }}
               transition={{ duration: 0.2 }}
-              className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_350px]"
+              className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_350px]"
             >
-              <MimicGridBoard
-                state={mimicSnap}
-                busy={busy}
-                onFlipTile={(tile) => doHumanMove({ tile })}
-                onStepAI={doStepAI}
-                onSwitchMode={(mode) => startNewGame("mimic_relic_grid", provider, model, persona, { match_mode: mode })}
-                onReset={() => startNewGame("mimic_relic_grid", provider, model, persona, { match_mode: mimicSnap.match_mode })}
-              />
+              <div className="flex min-w-0 flex-col gap-4">
+                <MissionStrip
+                  goal="Uncover every Golden Relic on the 5×5 wooden grid using proximity numbers while avoiding sneaky Mimics."
+                  aiRole={
+                    mimicSnap.match_mode === "vs_ai"
+                      ? "Competes with you to flip safe tiles using its live belief grid (safe/suspect/mimic badges)."
+                      : "Teams up with you using proximity clues to uncover relics safely."
+                  }
+                  humanRole="Tap tiles to reveal relics or clue numbers; watch the AI update its beliefs after every flip."
+                  status={
+                    mimicSnap.won
+                      ? "All Golden Relics uncovered! Victory!"
+                      : mimicSnap.failed
+                      ? "Out of hearts! Press Reset for a new 5×5 grid."
+                      : `${mimicSnap.hearts_left} heart${mimicSnap.hearts_left === 1 ? "" : "s"} left · ${mimicSnap.human_relics + mimicSnap.ai_relics}/${mimicSnap.total_relics} relics found.`
+                  }
+                />
+                <MimicGridBoard
+                  state={mimicSnap}
+                  busy={busy}
+                  onFlipTile={(tile) => doHumanMove({ tile })}
+                  onStepAI={doStepAI}
+                  onSwitchMode={(mode) => startNewGame("mimic_relic_grid", provider, model, persona, { match_mode: mode })}
+                  onReset={() => startNewGame("mimic_relic_grid", provider, model, persona, { match_mode: mimicSnap.match_mode })}
+                />
+              </div>
               <aside className="flex flex-col gap-4">
                 <section className="tabletop-card rounded-2xl p-4">
                   <div className="mb-2 flex items-center justify-between">
@@ -951,13 +1068,19 @@ export default function App() {
                   </div>
                 </section>
                 <section className="tabletop-card rounded-2xl p-4">
-                  <h3 className="mb-2 font-display text-lg font-bold text-[#2c221a]">AI Belief Slice</h3>
+                  <h3 className="mb-1 font-display text-lg font-bold text-[#2c221a]">World Slice Inspector</h3>
+                  <p className="mb-2.5 text-[11px] leading-snug text-[#6c5b4c]">
+                    The compact memory sheet the AI reads this turn — no long chat history.
+                  </p>
                   <pre className="font-mono-code max-h-56 overflow-auto whitespace-pre-wrap break-words rounded-xl border border-[#d9c9ac] bg-[#f4ebd9] p-3 text-[11px] leading-relaxed text-[#33271d]">
                     {JSON.stringify(mimicSnap.world_slice, null, 2)}
                   </pre>
                 </section>
                 <section className="tabletop-card rounded-2xl p-4">
-                  <h3 className="mb-2 font-display text-lg font-bold text-[#2c221a]">Belief Corrections</h3>
+                  <h3 className="mb-1 font-display text-lg font-bold text-[#2c221a]">Belief Corrections</h3>
+                  <p className="mb-2.5 text-[11px] leading-snug text-[#6c5b4c]">
+                    Times reality contradicted the AI&apos;s guess and forced it to update its map.
+                  </p>
                   {mimicSnap.corrections.length === 0 ? (
                     <p className="rounded-xl border border-dashed border-[#d9c9ac] bg-[#fbf6ec] px-3 py-2 text-xs text-[#7d6a56]">
                       Flip a tile to see live proximity belief updates!
@@ -983,9 +1106,19 @@ export default function App() {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -8 }}
               transition={{ duration: 0.2 }}
-              className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_350px]"
+              className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_350px]"
             >
-              <div className="flex flex-col gap-4">
+              <div className="flex min-w-0 flex-col gap-4">
+                <MissionStrip
+                  goal="Step through a recorded Classic Dungeon transcript to see how the AI used its World Slice JSON each turn."
+                  aiRole="Recorded explorer whose beliefs and moves are replayed step by step."
+                  humanRole="Use Prev, Next, or Auto Replay to inspect the World Slice and Belief Corrections."
+                  status={
+                    replayWorldModel.won
+                      ? `Step ${replayIdx + 1}/${replaySteps.length} — Treasure claimed!`
+                      : `Step ${replayIdx + 1}/${replaySteps.length} — currently in ${replayWorldModel.current_room.replace(/_/g, " ")}.`
+                  }
+                />
                 <DungeonMap
                   worldModel={replayWorldModel}
                   thought={replaySteps[replayIdx].model_reason || replaySteps[replayIdx].game_response}
@@ -1137,6 +1270,7 @@ export default function App() {
         onSaveCloud={handleSaveCloud}
         onConnectBrowserDirect={handleConnectBrowserDirect}
       />
+      <GuideModal open={guideOpen} onClose={() => setGuideOpen(false)} />
     </div>
   );
 }

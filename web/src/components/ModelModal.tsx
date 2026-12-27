@@ -15,6 +15,7 @@ import {
   Check,
 } from "lucide-react";
 import type { ModelsResponse } from "../types";
+import { ParchmentSelect } from "./ParchmentSelect";
 
 export interface BrowserDirectConfig {
   baseUrl: string;
@@ -148,7 +149,7 @@ export function ModelModal({
             exit={{ opacity: 0, scale: 0.95, y: 8 }}
             transition={{ type: "spring", stiffness: 360, damping: 28 }}
             onClick={(e) => e.stopPropagation()}
-            className="tabletop-card max-h-[88vh] w-full max-w-2xl overflow-y-auto rounded-2xl p-6"
+            className="tabletop-card max-h-[90dvh] w-full max-w-2xl overflow-y-auto overflow-x-hidden rounded-2xl p-4 sm:p-6"
           >
             <div className="mb-5 flex items-center justify-between gap-4">
               <div>
@@ -326,36 +327,38 @@ export function ModelModal({
               <p className="mb-2.5 text-[11px] leading-relaxed text-[#6c5b4c]">
                 Your browser calls <span className="font-mono-code">127.0.0.1</span> directly and sends only the chosen action back to the server.
               </p>
-              <div className="grid gap-2 sm:grid-cols-[120px_1fr_140px]">
-                <select
+              <div className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-[152px_minmax(0,1fr)_140px]">
+                <ParchmentSelect
                   value={bdKind}
-                  onChange={(e) => {
-                    const k = e.target.value as "ollama" | "openai";
+                  onChange={(val) => {
+                    const k = val as "ollama" | "openai";
                     setBdKind(k);
                     setBdUrl(k === "ollama" ? "http://127.0.0.1:11434" : "http://127.0.0.1:1234");
                   }}
-                  className="rounded-lg border border-[#d9c9ac] bg-[#fffcf5] px-2 py-1.5 text-xs font-bold"
-                >
-                  <option value="ollama">Ollama</option>
-                  <option value="openai">OpenAI-Compat</option>
-                </select>
+                  options={[
+                    { value: "ollama", label: "Ollama" },
+                    { value: "openai", label: "OpenAI-Compat" },
+                  ]}
+                  ariaLabel="Local PC Provider Kind"
+                  buttonClassName="min-h-[38px] py-2 pl-3 pr-3.5"
+                />
                 <input
                   value={bdUrl}
                   onChange={(e) => setBdUrl(e.target.value)}
-                  className="rounded-lg border border-[#d9c9ac] bg-[#fffcf5] px-2.5 py-1.5 font-mono-code text-xs"
+                  className="min-h-[38px] min-w-0 rounded-lg border border-[#d9c9ac] bg-[#fffcf5] px-2.5 py-2 font-mono-code text-xs"
                 />
                 <input
                   value={bdModel}
                   onChange={(e) => setBdModel(e.target.value)}
                   placeholder="Model ID"
-                  className="rounded-lg border border-[#d9c9ac] bg-[#fffcf5] px-2.5 py-1.5 font-mono-code text-xs"
+                  className="min-h-[38px] min-w-0 rounded-lg border border-[#d9c9ac] bg-[#fffcf5] px-2.5 py-2 font-mono-code text-xs"
                 />
               </div>
               <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
                 <button
                   type="button"
                   onClick={testAndConnectBrowserDirect}
-                  className="rounded-lg bg-[#3b7a57] px-3.5 py-1.5 text-xs font-extrabold text-[#fbf6ec] hover:bg-[#316849]"
+                  className="min-h-[38px] rounded-lg bg-[#3b7a57] px-4 py-2 text-xs font-extrabold text-[#fbf6ec] hover:bg-[#316849]"
                 >
                   Test & Connect
                 </button>
@@ -366,8 +369,8 @@ export function ModelModal({
                   {bdError}
                 </div>
               )}
-              <div className="mt-2.5 flex items-center justify-between gap-2 rounded-lg border border-[#d9c9ac] bg-[#f4ebd9] px-2.5 py-1.5">
-                <code className="font-mono-code overflow-x-auto whitespace-nowrap text-[10px] text-[#33271d]">
+              <div className="mt-2.5 flex min-w-0 items-start justify-between gap-2 rounded-lg border border-[#d9c9ac] bg-[#f4ebd9] px-2.5 py-2">
+                <code className="min-w-0 flex-1 whitespace-pre-wrap break-all font-mono-code text-[10px] leading-relaxed text-[#33271d]">
                   {psVerifyCmd}
                 </code>
                 <button
@@ -405,37 +408,36 @@ export function ModelModal({
                 </span>
               </div>
 
-              <div className="grid gap-2.5 sm:grid-cols-2">
-                <select
+              <div className="grid min-w-0 gap-2.5 sm:grid-cols-2">
+                <ParchmentSelect
                   value={cloudProvider}
-                  onChange={(e) => handlePresetChange(e.target.value)}
-                  className="rounded-lg border border-[#d9c9ac] bg-[#fffcf5] px-3 py-2 text-xs font-bold text-[#2c221a]"
-                >
-                  {Object.entries(presets).map(([k, v]) => (
-                    <option key={k} value={k}>
-                      {v.label}
-                    </option>
-                  ))}
-                </select>
+                  onChange={handlePresetChange}
+                  options={Object.entries(presets).map(([k, v]) => ({
+                    value: k,
+                    label: v.label,
+                  }))}
+                  ariaLabel="Cloud API Provider"
+                  buttonClassName="py-2 pl-3 pr-3.5"
+                />
                 <input
                   value={cloudModel}
                   onChange={(e) => setCloudModel(e.target.value)}
                   placeholder="Model ID (e.g. gpt-4o-mini)"
-                  className="rounded-lg border border-[#d9c9ac] bg-[#fffcf5] px-3 py-2 text-xs text-[#2c221a]"
+                  className="min-w-0 rounded-lg border border-[#d9c9ac] bg-[#fffcf5] px-3 py-2 text-xs text-[#2c221a]"
                 />
                 <input
                   type="password"
                   value={cloudKey}
                   onChange={(e) => setCloudKey(e.target.value)}
                   placeholder="Paste API key (sent per request, never saved server-side)"
-                  className="rounded-lg border border-[#d9c9ac] bg-[#fffcf5] px-3 py-2 text-xs text-[#2c221a] sm:col-span-2"
+                  className="min-w-0 rounded-lg border border-[#d9c9ac] bg-[#fffcf5] px-3 py-2 text-xs text-[#2c221a] sm:col-span-2"
                 />
                 {cloudProvider === "custom" && (
                   <input
                     value={cloudBaseUrl}
                     onChange={(e) => setCloudBaseUrl(e.target.value)}
                     placeholder="HTTPS Base URL (e.g. https://api.example.com/v1)"
-                    className="rounded-lg border border-[#d9c9ac] bg-[#fffcf5] px-3 py-2 text-xs text-[#2c221a] sm:col-span-2"
+                    className="min-w-0 rounded-lg border border-[#d9c9ac] bg-[#fffcf5] px-3 py-2 text-xs text-[#2c221a] sm:col-span-2"
                   />
                 )}
               </div>

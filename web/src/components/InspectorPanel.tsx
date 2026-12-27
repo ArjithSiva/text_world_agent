@@ -67,12 +67,15 @@ export function InspectorPanel({
 
       {/* World Slice Inspector */}
       <section className="tabletop-card rounded-2xl p-4">
-        <div className="mb-2.5 flex items-center justify-between">
+        <div className="mb-2 flex items-center justify-between gap-2">
           <h3 className="font-display text-lg font-bold text-[#2c221a]">World Slice Inspector</h3>
           <span className="rounded-full bg-[#e3f0e7] px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-[#3b7a57]">
             Live
           </span>
         </div>
+        <p className="mb-2.5 text-[11px] leading-snug text-[#6c5b4c]">
+          The compact memory sheet the AI reads this turn — no long chat history.
+        </p>
         <pre className="font-mono-code max-h-56 overflow-auto rounded-xl border border-[#d9c9ac] bg-[#f4ebd9] p-3 text-[11px] leading-relaxed text-[#33271d]">
           {JSON.stringify(
             {
@@ -91,12 +94,15 @@ export function InspectorPanel({
 
       {/* Belief Corrections */}
       <section className="tabletop-card rounded-2xl p-4">
-        <div className="mb-2.5 flex items-center justify-between">
+        <div className="mb-2 flex items-center justify-between gap-2">
           <h3 className="font-display text-lg font-bold text-[#2c221a]">Belief Corrections</h3>
           <span className="font-mono-code text-xs font-bold text-[#8c6239]">
             {corrections.length}
           </span>
         </div>
+        <p className="mb-2.5 text-[11px] leading-snug text-[#6c5b4c]">
+          Times reality contradicted the AI&apos;s guess and forced it to update its map.
+        </p>
         {corrections.length === 0 ? (
           <p className="rounded-xl border border-dashed border-[#d9c9ac] bg-[#fbf6ec] px-3 py-2 text-xs text-[#7d6a56]">
             No contradictions reconciled yet. Unlock the door to watch{" "}
