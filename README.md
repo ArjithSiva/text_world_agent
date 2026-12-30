@@ -1,11 +1,8 @@
 # Text World Agent
 
-An agent that explores a small text-adventure world, keeps a structured,
-persistent **World Model** instead of a growing chat history, and uses a
-local small language model (via [Ollama](https://ollama.com)) as a pure
-function: `next_action = f(objective, current_world_slice)`.
+An agent that explores a text-adventure world, maintains a structured, persistent World Model rather than a growing chat history, and pairs a local small language model (via Ollama) as a stateless decision step (`next_action = f(objective, current_world_slice)`) with a pluggable game shelf, FastAPI web bridge, and **Cozy Tabletop Dungeon** React frontend.
 
-```
+```text
 [WORLD INPUT]  --game.py-->  raw text
       |
       v
@@ -24,29 +21,43 @@ function: `next_action = f(objective, current_world_slice)`.
    back to game.py, repeat (main.py)
 ```
 
-The agent is never shown conversation history. Every turn's prompt is built
-fresh from whatever the world model currently believes — see `query.py`.
+The agent is never shown conversation history. Every turn's prompt is constructed fresh from what the world model currently believes—see `query.py`.
 
 ---
 
-## 1. What's in the box
+## 1. Architecture & What's in the Box
 
-| File | Role (matches the problem statement's architecture) |
-|---|---|
+### Core CLI Engine (Untouched)
+Dependencies for the core CLI live in `requirements.txt`.
+
+| File | Role |
+| :--- | :--- |
 | `game.py` | The text-adventure environment (ground truth, hidden from the agent) |
 | `extractor.py` | Parses the game's raw text into a structured observation |
-| `world_model.py` | Persistent structured store: rooms, exits, doors, inventory. Merges observations and **detects/logs contradictions** (state reconciliation) |
+| `world_model.py` | Persistent structured store: rooms, exits, doors, inventory; merges observations and detects/logs contradictions (state reconciliation) |
 | `updater.py` | Applies each turn's observation to the world model; backfills the room graph; directly corrects the "door locked" belief the instant an unlock is confirmed |
-| `query.py` | Builds the compact "world slice" handed to the agent each turn (stays small no matter how much of the map has been explored) |
+| `query.py` | Builds the compact "world slice" handed to the agent each turn (stays small regardless of how much of the map has been explored) |
 | `agent.py` | Calls the local Ollama model; a pure function of `(objective, world_slice) -> action` |
-| `mock_agent.py` | A scripted, non-LLM stand-in agent — lets you test the whole pipeline without Ollama running |
+| `mock_agent.py` | A scripted, non-LLM stand-in agent for testing the pipeline without Ollama running |
 | `main.py` | The agent loop that wires everything together |
-| `config.py` | Model name, step limit, objective — change things here |
-| `sample_logs/` | A pre-recorded successful run (via `--mock`) so you can see the expected output shape before running the real thing |
+| `config.py` | Model name, step limit, and objective configuration |
+| `sample_logs/` | A pre-recorded successful run (via `--mock`) showing expected output structure |
 
-## 2. The world
+### Pluggable Game Shelf (`games/`)
+- **`classic_dungeon`** — Wraps the untouched original 4-room CLI pipeline (`games/classic_dungeon.py`), including Replay Mode from `sample_logs/`.
+- **`twin_explorers`** — 6-room true co-op dungeon pairing a Human Scout with an AI Locksmith.
+- **`parchment_spymaster`** — 4×4 co-op word deduction with Role Swap and spoiler redaction.
+- **`mimic_relic_grid`** — 5×5 vs.-AI / co-op grid featuring proximity clues, 3 hearts, and a live AI belief grid.
 
-```
+### Web Bridge (`server.py`) & Frontend (`web/`)
+- **Web Bridge (`server.py`):** FastAPI + `httpx` + `uvicorn` (`requirements-web.txt`). Exposes routes under `/api/games/*` with per-session isolation via `X-Session-Id` (45-minute idle TTL, 200-session cap) and bounded rate-limit buckets.
+- **Frontend (`web/`):** React 19, TypeScript, Vite, Tailwind CSS v4, `motion`, `@formkit/auto-animate`, `@base-ui/react`, and `lucide-react`.
+
+---
+
+## 2. The Classic Dungeon World
+
+```text
 Storage Room --east--- Hallway ---east(locked)--> Treasure Room
                           |
                         south
@@ -54,119 +65,111 @@ Storage Room --east--- Hallway ---east(locked)--> Treasure Room
                        Entrance
 ```
 
-**Objective:** find the key, unlock the treasure room, take the treasure.
-The agent starts knowing nothing except that it's in the Entrance — it has
-to explore, and the world model fills in as it goes, exactly matching the
-"agent completes objectives in an environment it has not fully seen before"
-requirement.
+**Objective:** Find the key, unlock the treasure room, and take the treasure. The agent starts knowing nothing except that it is in the `Entrance`—it explores, and the world model fills in as it goes.
 
-## 3. Setup
+---
 
-Tested against your specs (Ultra 9 185H / 16GB RAM / RTX 4070 8GB).
+## 3. Local CLI Setup & Running
 
-> **Competition rule note:** the Final Round problem statement explicitly
-> **prohibits GPU and cloud API use** for this track — only local CPU
-> inference is allowed. Ollama will use your RTX 4070 automatically if it
-> can, which is fine for your own testing/speed, but if you need to submit
-> a CPU-only compliant run, start the Ollama server with GPU disabled first
-> (e.g. `set CUDA_VISIBLE_DEVICES=` on Windows / `CUDA_VISIBLE_DEVICES=`
-> before `ollama serve` on WSL/Linux — the exact flag can change between
-> Ollama versions, so check `ollama --help` / the Ollama docs if this
-> doesn't work on your installed version).
-
-### 3.1 Install Python deps
-
+### 3.1 Install Python Dependencies
 ```bash
 cd text_world_agent
 pip install -r requirements.txt
 ```
 
-### 3.2 Make sure Ollama is running with your model
-
-You already have `gemma4:e4b` pulled (`ollama list` shows it). Just make
-sure the Ollama app/service is running, then confirm:
-
+### 3.2 Run Ollama with Your Model
+Ensure the Ollama service/app is running and confirm `gemma4:e4b` is available:
 ```bash
 ollama list
 ```
-
-If `gemma4:e4b` isn't listed, pull it:
-
+If `gemma4:e4b` is not listed, pull it:
 ```bash
 ollama pull gemma4:e4b
 ```
+`config.py` defaults to `gemma4:e4b`—update `OLLAMA_MODEL` there if you switch models.
 
-`config.py` already points at `gemma4:e4b` — change `OLLAMA_MODEL` there if
-you switch models later.
+> **CPU-only inference note:** If your track or submission rules restrict execution to local CPU inference without GPU or cloud APIs, start Ollama with GPU disabled first (for example, `set CUDA_VISIBLE_DEVICES=` on Windows or `CUDA_VISIBLE_DEVICES= ollama serve` on WSL/Linux; verify flags against `ollama --help` or the Ollama docs for your installed version).
 
-## 4. Run it
+### 3.3 Run the CLI
+1. **Sanity-check without an LLM** (deterministic, solves the map in 7 steps):
+   ```bash
+   python main.py --mock
+   ```
+2. **Run with your local model:**
+   ```bash
+   python main.py
+   ```
+3. **Optional flags:**
+   ```bash
+   python main.py --model gemma4:e4b --max-steps 15
+   ```
 
-**Step 1 — sanity-check the pipeline with no LLM at all** (fast, always
-deterministic, solves the map in 7 steps):
+Each run prints steps live and writes:
+- `logs/world_model_final.json` — final structured world model (rooms, exits, doors, inventory, and corrections audit log)
+- `logs/transcript.jsonl` — one JSON line per step containing the world slice passed to the agent, raw model output, chosen action, and game response
 
-```bash
-python main.py --mock
-```
+---
 
-**Step 2 — run it for real with your local model:**
+## 4. Hosting Modes
 
-```bash
-python main.py
-```
+| Mode | Local Port Probing | Custom `base_url` Rules | Cloud API Keys | Typical Use |
+| :--- | :--- | :--- | :--- | :--- |
+| **`APP_MODE=local`** *(default)* | Probes `11434`, `9931`, `8080`, `1234`, `1337`, `8000` | Standard local/custom access | Local/session use | Local development |
+| **`APP_MODE=hosted`** | Disabled server-side | Must use `https://` and resolve to public IPs (SSRF protection) | Kept in browser `sessionStorage` only; passed per request, never stored or logged on server | Public cloud hosting |
 
-Optional flags:
+---
 
-```bash
-python main.py --model gemma4:e4b --max-steps 15
-```
+## 5. Deploying Text World Agent
 
-Every run prints each step live and writes:
+### 5.1 Render (Recommended — Single Service)
+This repository includes a [`render.yaml`](render.yaml) Blueprint configured for `plan: free` and `APP_MODE=hosted`:
+- **Runtime:** Python (`uvicorn server:app --host 0.0.0.0 --port $PORT`)
+- **Build:** Installs `requirements.txt` + `requirements-web.txt`, then builds `web/dist` with `npm ci && npm run build`.
+- **Health check:** `/api/health`
+- **Security defaults (`APP_MODE=hosted`):**
+  - Server-side local port probing (`11434`, `9931`, `8080`, `1234`, `1337`, `8000`) is disabled.
+  - Custom `base_url` requests must use `https://` and resolve to public IPs (SSRF protection).
+  - Visitor Cloud API keys live only in browser `sessionStorage` and are passed per request (never stored in global server state or written to disk).
+  - Visitor game boards are isolated by `X-Session-Id` with a 45-minute idle TTL and 200-session cap.
 
-- `logs/world_model_final.json` — the final structured world model (rooms,
-  exits, doors, inventory, and the `corrections` audit log)
-- `logs/transcript.jsonl` — one JSON line per step: the exact world slice
-  the agent was given, its raw model output, the action taken, and the
-  game's response — everything a judge needs to reproduce and inspect a run
+#### Free Tier vs. Always-On
+- **Free Web Service:** Sleeps after ~15 min idle; first visit takes ~30–60s to wake. In-memory scores/sessions reset on sleep/restart.
+- **Starter / Always-On:** Zero cold start; ideal for demos and hackathons.
 
-## 5. What "good" looks like here (and how this project shows it)
+#### Optional Hosted Demo Key
+Set `HOSTED_DEMO_API_KEY` in the Render dashboard (`sync: false`). Visitors get a rate-limited **Hosted Demo** option (`HOSTED_DEMO_RATE_PER_MIN`, `HOSTED_DEMO_TURN_CAP`) without entering a key.
 
-- **Multi-step objective in an unseen environment** — the agent only knows
-  the Entrance exists at the start; `sample_logs/transcript.jsonl` shows it
-  discovering the Hallway, Storage Room, and Treasure Room in sequence.
-- **Structured, human-readable, consistent world model** —
-  `sample_logs/world_model_final.json` is plain JSON, one entry per room.
-- **Self-correction on contradicting information** — when the agent
-  unlocks the door, `updater.py` immediately flips the stored belief from
-  `locked: true` to `locked: false` and appends a line to `corrections`
-  (see the final `"corrections"` list in the sample log) instead of leaving
-  a stale/wrong belief in place.
-- **World slice doesn't grow unboundedly** — `query.py` always returns
-  roughly the same handful of fields (current room, its exits/objects,
-  inventory, allowed actions), regardless of how many rooms have been
-  explored — the map's *size* lives in `world_model.py`, not in what the
-  LLM has to read each turn.
+### 5.2 Vercel (Optional Split Hosting)
+- Deploy `web/` on Vercel (`Build: npm run build`, `Output: dist`).
+- Host `server.py` on Render (same `render.yaml`) and proxy `/api/*` via `vercel.json` rewrites to your Render URL.
 
-## 6. Extending it (optional, if you want to go further before judging)
+### 5.3 Connecting Your Local PC from a Hosted Site
+In the Model Modal, pick **Connect My Local PC (Browser-Direct)**. Your browser calls `http://127.0.0.1:<port>` directly using `GET /api/games/{game_id}/prompt-context` and submits only the chosen action to `POST /api/games/{game_id}/apply-external-decision` (server-authoritative validation):
+- **Windows PowerShell (Ollama):**
+  ```powershell
+  Stop-Process -Name "ollama","ollama app" -Force -ErrorAction SilentlyContinue; $env:OLLAMA_ORIGINS="https://text-world-agent.onrender.com"; ollama serve
+  ```
+- **Common Ollama fixes:**
+  - **Getting `HTTP 403`?** Fully quit the Ollama tray icon (both `ollama` and `ollama app`) before restarting so it reads `OLLAMA_ORIGINS`.
+  - **Getting `Failed to fetch`?** Keep the `ollama serve` terminal open while playing — or save `OLLAMA_ORIGINS` as a Windows User environment variable and relaunch Ollama from the Start menu.
+  - **Taking a few seconds to start?** Wait ~5–10s for GPU discovery (`Listening on 127.0.0.1:11434`); `ollama.com` timeout warnings in the log are harmless for local models.
+- **Chrome:** Click **Allow** when prompted for Local Network Access.
+- **LM Studio:** Start the server with `--cors` or toggle **Enable CORS** in Server Settings.
 
-- Swap `game.py` for Microsoft's [TextWorld](https://github.com/microsoft/TextWorld)
-  or [Frotz](https://github.com/DavidGriffith/frotz) to test against a
-  bigger, procedurally generated or classic game — you'd only need to
-  rewrite `extractor.py`'s regexes to match that engine's text format;
-  everything else (world model, updater, query, agent) stays the same.
-- Add a second objective type (e.g. "find item X and bring it to room Y")
-  to demonstrate the agent isn't just memorizing one fixed script.
-- Track 2 (Vision World Modeler) in the same problem statement is a
-  separate, independent problem — this repo only covers Track 1.
+---
 
-## 7. Troubleshooting
+## 6. Hard Guardrails
 
-- **`requests.exceptions.ConnectionError`** — Ollama isn't running. Start
-  the Ollama app, or run `ollama serve` in a terminal.
-- **Agent keeps picking `look`/fallback actions** — usually means the model
-  isn't returning valid JSON. `agent.py` already sets `"format": "json"`
-  and falls back gracefully, but you can inspect exactly what the model
-  said in `logs/transcript.jsonl` under `model_reason` for each step, or
-  print `decision["raw_model_output"]`.
-- **Model is slow** — `gemma4:e4b` is a ~9.6GB model; on CPU-only this can
-  take a while per step on a laptop. Reduce `MAX_STEPS` in `config.py`
-  while iterating, or test with `--mock` first.
+1. **Never modify core CLI files** (`game.py`, `world_model.py`, `updater.py`, `query.py`, `extractor.py`, `agent.py`, `mock_agent.py`, `main.py`, `config.py`, `requirements.txt`, `README.md`). Wrap them inside `games/classic_dungeon.py`.
+2. **CLI compatibility:** `python main.py` and `python main.py --mock` must remain untouched and functional.
+3. **Spoiler & secret hygiene:** Never expose unflipped ground-truth positions in `/state` or `prompt-context` while rounds are active (except `team_words_left`/`trap_word` inside `prompt-context` only for `ai_spymaster`). Never store or log user API keys server-side.
+4. **Snapshot isolation:** Always `copy.deepcopy(world_slice)` before recording or emitting snapshots, and reset `mock_agent._step_index["i"] = 0` before every mock run.
+
+---
+
+## 7. Design System — Cozy Tabletop Dungeon (Direction A)
+
+- **Palette:** Cream `#FBF6EC`, Parchment `#F2E8D5`, Border `#DDD0B8`, Wood `#8C6239`, Ink `#2C221A`, Forest `#3B7A57`, Gold `#D98A2B`, Terracotta `#C84B31`.
+- **Fonts (Google Fonts):** Display `Fraunces`, UI `Nunito`, Code/JSON `JetBrains Mono`.
+- **Motion:** Use `motion` (`motion/react`), never legacy `framer-motion`. Wrap the app in `<MotionConfig reducedMotion="user">`. Use `<AnimatePresence mode="wait">` for view transitions and `layoutId` for the explorer pawn and tab pills.
+- **Drawers:** Use `@base-ui/react/drawer`, never `vaul`.
